@@ -948,11 +948,24 @@ ta('S4e slug 링크 → 몸통 {t, slug}(f·s 칸 없음) · cf 면 정적 판',
   assert.deepStrictEqual(Object.keys(JSON.parse(f.calls[0].init.body)), ['t', 'f'], '⛔ 없는 칸을 실었다(빈 값은 Worker 가 400 bad)');
 });
 
-ta('S4f 안 묻는 때 — 기기 out=0 · 토큰 없음 · 그날 물러남 · 🗂️ 카드 덱 · ttok → /who 0회 · 바로 지금 길', async () => {
+ta('S4j 🗂️ 카드 덱 링크 직행(2026-11-29 구글 밖으로 C) — /who 몸통엔 view 없음(교재·회차만) · cf 면 첫 판 = 정적 판 · outBoot src 에 view=cards 그대로 · cf 없으면 지금 길', async () => {
+  const src = DSRC + '&view=cards', s = wsetup({ src });
+  assert.strictEqual(s.calls.length, 1, '⛔ 덱 링크인데 /who 를 안 물었다');
+  assert.deepStrictEqual(JSON.parse(s.calls[0].init.body), { t: 'TOK', f: 'FILE_ID_0123456789', s: 'E1' }, '⛔ /who 몸통에 view 를 실었거나 꼴이 다르다');
+  s.calls[0].ok(200, ANS(CF)); await flush();
+  assert.strictEqual(s.frameEl.src, OUT_BOOK, '⛔ 덱 링크가 정적 판으로 안 갔다: ' + s.frameEl.src);
+  s.send({ onf: 'outHello' }, s.homeWin, OUT_O);
+  assert.deepStrictEqual(boots(s.homeWin), [[{ onf: 'outBoot', tok: 'TOK', src, cf: CF }, OUT_O]], '⛔ outBoot src 에 덱 주소가 그대로가 아니다');
+  const n = wsetup({ src });
+  n.calls[0].ok(200, ANS(null)); await flush();
+  assert.strictEqual(n.frameEl.src, src, '⛔ cf 없는 덱인데 지금 길로 안 갔다');
+});
+
+ta('S4f 안 묻는 때 — 기기 out=0 · 토큰 없음 · 그날 물러남 · ttok(덱 포함) → /who 0회 · 바로 지금 길', async () => {
   const D = 86400000;
   const cases = [['out=0', { out: false }], ['토큰 없음', { tok: '' }],   // ☁️ 정적 판 안 쓴 기기(없음·15일 전)는 이제 묻는다(2026-11-01 밖으로 5단계 ④ · 아래 N6 · 첫 판 시한만 길게)
     ['그날 물러남', { ls: UL({ onfOutFail: BLK }) }],
-    ['카드 덱', { src: DSRC + '&view=cards' }], ['ttok', { src: DSRC + '&ttok=X' }]];   // ⭐ 내 문장은 /who 없이 정적 /mine/ 먼저(아래 S4h · 2026-11-20)
+    ['ttok', { src: DSRC + '&ttok=X' }], ['카드 덱 ttok', { src: DSRC + '&view=cards&ttok=X' }]];   // ⭐ 내 문장은 /who 없이 정적 /mine/ 먼저(아래 S4h · 2026-11-20) · 🗂️ 학생 덱은 묻는다(아래 S4j)
   for (const [nm, o] of cases) {
     const s = wsetup(o);
     assert.strictEqual(s.calls.length, 0, '⛔ ' + nm + ' — /who 를 물었다');
