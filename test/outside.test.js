@@ -1703,6 +1703,79 @@ ta('FB3 한 함수 — 물러남 칸(onfOutFail·onfOutFailHome·onfTOutFail)을
   assert.ok(!/fallBack\('book'/.test(bare(T)), '⛔ 선생님 껍데기가 교재 물러남을 따로 적는다(outOpen 밖)');
 });
 
+/* ═══ 🛟 전 판으로 물러나기(2026-11-29 · 구글 비우기 2단계 B · onf-frame.js prevGo) ═══
+   판 코드 탓 실패(fail-boot·error·api·copy·x)면 같은 액자에 /prev/<판>/ · 전 판도 실패면 구글 · 망·다리·데이터 탓은 종전 구글 · 전 판 도장(v.json p)을 모르면 종전 구글 */
+const PREV_BOOK = OUT_O + '/prev/book/';
+function prevSetup(o) {
+  o = o || {};
+  const beacons = [];
+  const s = setup(Object.assign({}, o, { pre(g) {
+    g.navigator.sendBeacon = (u, b) => { JSON.parse(b).forEach((r) => beacons.push(r.c)); return true; };
+    g.setInterval = () => 0; g.document.querySelectorAll = () => [];
+    if (!g.location) g.location = { origin: 'https://class.ownify.co.kr', search: '' };
+    if (o.v) g.fetch = (u) => Promise.resolve(/v\.json$/.test(u) ? { ok: true, json: () => Promise.resolve(o.v) } : { ok: false });
+  } }));
+  s.beacons = beacons;
+  return s;
+}
+const tick = async () => { for (let i = 0; i < 5; i++) await flush(); };
+ta('P1 판 코드 탓 outFail(boot) + 전 판 있음 → 같은 판에 /prev/book/ · 물러남 기억 안 적음 · clog prev:book:fail-boot · 전 판도 실패 → 구글 + prev:book:dead', async () => {
+  const ls = LSf();
+  const s = prevSetup({ ls, v: { v: 'a'.repeat(16), p: 'b'.repeat(16) } }); await tick();
+  s.send({ onf: 'openBook', href: E1, out: 1 }, s.homeInner);
+  const box = s.panels()[0], w = outWin(s, box);
+  s.send({ onf: 'outHello' }, w, OUT_O);
+  s.send({ onf: 'outFail', why: 'boot' }, w, OUT_O);
+  assert.strictEqual(box.kids[0].src, PREV_BOOK, '⛔ 전 판으로 안 갔다');
+  assert.ok(!('onfOutFail' in ls.m) && Number(ls.m.onfOutPrev) === 1.7e12 + 3600000, '⛔ 물러남 기억을 적었거나 전 판 기간(1시간)이 아니다');
+  assert.deepStrictEqual(s.beacons, ['prev:book:fail-boot'], '⛔ clog 줄이 다르다');
+  s.send({ onf: 'outHello' }, w, OUT_O); await tick();
+  assert.strictEqual(boots(w).length, 1, '⛔ 전 판 hello 에 outBoot 을 안 보냈다');   // 첫 hello 의 outBoot 은 cf 답 전에 물러나 안 나갔다(종전 그대로)
+  s.send({ onf: 'outFail', why: 'boot' }, w, OUT_O);
+  assert.strictEqual(box.kids[0].src, SRC1, '⛔ 전 판도 실패했는데 구글로 안 갔다');
+  assert.ok(ls.m.onfOutFail && s.beacons.indexOf('prev:book:dead:fail-boot') >= 0 && s.beacons.some((c) => /^fallback:book:fail-boot:1$/.test(c)), '⛔ 전 판 실패 줄·물러남 기억이 없다: ' + s.beacons.join(' '));
+});
+ta('P2 전 판 기간엔 다음 판도 /prev/ · OUT_BOOK 게터도 /prev/book/ · 선생님 껍데기 ../teacher/ 가 /prev/teacher/ · 새 배포(v 바뀜) 보이면 기간 끝', async () => {
+  const ls = LSf({ onfOutPrev: String(1.7e12 + 1000) });
+  let v = { v: 'a'.repeat(16), p: 'b'.repeat(16) };
+  const s = prevSetup({ ls, v: { get v() { return v.v; }, get p() { return v.p; } } }); await tick();
+  s.send({ onf: 'openBook', href: E1, out: 1 }, s.homeInner);
+  assert.strictEqual(s.panels()[0].kids[0].src, PREV_BOOK, '⛔ 전 판 기간인데 새 판을 열었다');
+  assert.strictEqual(s.g.ONF.frame.OUT_BOOK, PREV_BOOK);
+  assert.strictEqual(new URL('../teacher/', s.g.ONF.frame.OUT_BOOK).href, OUT_O + '/prev/teacher/');
+  s.g.T += 2000;
+  assert.strictEqual(s.g.ONF.frame.OUT_BOOK, OUT_BOOK, '⛔ 기간이 지나도 전 판');
+  assert.strictEqual(new URL('../teacher/', s.g.ONF.frame.OUT_BOOK).href, OUT_O + '/teacher/');
+  s.g.T -= 2000;
+  v = { v: 'c'.repeat(16), p: 'a'.repeat(16) };   // 새 배포 — 5분 박자(verWatch look)가 v.json 을 다시 읽는다
+  s.g.ONF.frame.verWatch('/index.html', () => {}, () => false); await tick();   // 같은 함수의 새 기준은 새 v — 기간 그대로
+  assert.ok('onfOutPrev' in ls.m, '⛔ 처음 읽기(기준)에 기간을 지웠다');
+  let lookAgain = null;
+  s.g.setInterval = (f) => { lookAgain = f; return 0; };
+  v = { v: 'a'.repeat(16), p: 'b'.repeat(16) };
+  s.g.ONF.frame.verWatch('/index.html', () => {}, () => false); await tick();   // 기준 = a
+  v = { v: 'c'.repeat(16), p: 'a'.repeat(16) }; lookAgain(); await tick();     // 바뀜 = 새 배포
+  assert.ok(!('onfOutPrev' in ls.m), '⛔ 새 배포를 보고도 전 판 기간이 남았다');
+});
+ta('P3 망·다리·데이터 탓(bridge·hello·nodata 류)·전 판 도장 모름 → 종전대로 구글(전 판 안 감)', async () => {
+  for (const why of ['bridge', 'net', 'notice', 'mismatch']) {
+    const ls = LSf(), s = prevSetup({ ls, v: { v: 'a'.repeat(16), p: 'b'.repeat(16) } }); await tick();
+    s.send({ onf: 'openBook', href: E1, out: 1 }, s.homeInner);
+    const box = s.panels()[0], w = outWin(s, box);
+    s.send({ onf: 'outFail', why }, w, OUT_O);
+    assert.ok(box.kids[0].src === SRC1 && !('onfOutPrev' in ls.m), '⛔ ' + why + ' 에 전 판으로 갔다');
+  }
+  const ls = LSf(), s = prevSetup({ ls, v: { v: 'a'.repeat(16) } }); await tick();   // p 없음 = 전 판 없음
+  s.send({ onf: 'openBook', href: E1, out: 1 }, s.homeInner);
+  const box = s.panels()[0], w = outWin(s, box);
+  s.send({ onf: 'outFail', why: 'boot' }, w, OUT_O);
+  assert.ok(box.kids[0].src === SRC1 && !('onfOutPrev' in ls.m) && s.beacons.indexOf('prev:book:fail-boot') < 0, '⛔ 전 판 도장을 모르는데 전 판으로 갔다');
+  const s2 = prevSetup({ ls: LSf(), v: { v: 'a'.repeat(16), p: 'b'.repeat(16) } }); await tick();
+  s2.send({ onf: 'openBook', href: E1, out: 1 }, s2.homeInner);
+  outWin(s2, s2.panels()[0]); s2.fire(2500);
+  assert.strictEqual(s2.panels()[0].kids[0].src, SRC1, '⛔ hello 시한에 전 판으로 갔다(망 느림과 못 가른다 — 안 탄다)');
+});
+
 (async () => {
   for (const [label, fn] of AT) {
     try { await fn(); console.log('  ✅ ' + label); pass++; }
