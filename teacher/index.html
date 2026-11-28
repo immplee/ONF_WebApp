@@ -524,6 +524,11 @@ var tOut = null, TOUT_HELLO_MS = 3000, TOUT_PAINT_MS = 8000, TOUT_EXT_MS = 15000
    판이 스스로 못 연다고 한 것(입장권 거절·익명 다리 꺼짐 등 outFail)은 종전대로 기억하고 로그인으로 — 그건 로그인이 맞다. */
 function gNone() { return !pending && devkeyOff(); }
 function outWait(ms) { return gNone() ? ms * 3 : ms; }
+/** ⏳ hello 시계 — onf-frame.js helloWait(문서가 아직 오는 중·화면 숨김·오프라인이면 더 기다린다 · 2026-11-29 갈래 A) · 옛 onf-frame.js(캐시)면 종전 setTimeout · 답 = stop() */
+function helloAt(el, ms, fire) {
+  if (window.ONF && ONF.frame && typeof ONF.frame.helloWait === 'function') return ONF.frame.helloWait(el, ms, fire);
+  var t = setTimeout(fire, ms); return function () { clearTimeout(t); };
+}
 function outSlow(why) { return gNone() && /^(hello|paint|fail-time|fail-net)$/.test(String(why)); }
 function tOutLive() { return tOut && !tOut.gone ? tOut.org : ''; }   // 살아 있는 정적 먼저의 판 출처 · 없으면 ''
 /** 미리 받은 사본(머리 tPre) 약속 — 한 번만 · 같은 입장권일 때만 · 없으면 null. 꺼낸 뒤 잡고 있지 않는다(학생 열쇠가 든 답) */
@@ -558,11 +563,11 @@ function tOutOpen(fallback, LD) {
   var ext = tOutExt(), key = ext ? 'hwext' : 'thome';
   var solo = ext ? '' : tOutSolo();
   var url = ext ? new URL('/hwext/', ONF.frame.OUT_BOOK).href + '?t=' + encodeURIComponent(ext.t) + '&s=' + encodeURIComponent(ext.s) : tOutUrl() + (solo ? '?mode=student&t=' + encodeURIComponent(solo) : '');
-  var me = { org: new URL(url).origin, gone: false, drawn: false }, tm = 0;
+  var me = { org: new URL(url).origin, gone: false, drawn: false }, tm = 0, hw = null, hi = false;
   tOut = me;
   function back(why) {
     if (me.gone || me.drawn) return;
-    me.gone = true; clearTimeout(tm); window.removeEventListener('message', onMsg);
+    me.gone = true; clearTimeout(tm); if (hw) hw(); window.removeEventListener('message', onMsg);
     if (typeof reopenLog === 'function') reopenLog((ext ? 'hwext-' : 'tout-') + why);
     if (!outSlow(why)) ONF.frame.fallBack(key, why);   // 📱 위 outSlow · 🔁 물러남 기억 한 곳(onf-frame.js · 까닭별 · clog fallback:thome:<까닭>:<연속>)
     console.info('[onf] 정적 선생님 홈이 안 떴다 — 지금 길로 다시');
@@ -573,6 +578,7 @@ function tOutOpen(fallback, LD) {
     var d = ev && ev.data, c;
     if (me.gone || !d || ev.source !== frame.contentWindow || ev.origin !== me.org) return;
     if (d.onf === 'outFail') return back('fail-' + (/^[a-z]{1,10}$/.test(d.why) ? d.why : 'x'));
+    if (d.onf === 'outHello') { hi = true; if (hw) hw(); }   // ⏳ 문서가 섰다 — hello 시계 끝(아래 갈래가 그리기 시계를 건다)
     if (ext && d.onf === 'outHello') {   // 🖥️ 확장 판은 노크(auth-please)로 입장권을 받는다(답은 아래 노크 손) — outBoot 없음 · 첫 보기까지 시계(Worker 4초 + 다리 8초 + 여유)
       if (!tchGet()) return back('notch');
       if (!me.drawn) { clearTimeout(tm); tm = setTimeout(function () { back('paint'); }, outWait(TOUT_EXT_MS)); }
@@ -600,7 +606,7 @@ function tOutOpen(fallback, LD) {
     if (d.onf === 'homeDrawn' && !me.drawn) { me.drawn = true; clearTimeout(tm); ONF.frame.fallOk(key); if (LD) LD.ok(); }
   }
   window.addEventListener('message', onMsg);
-  tm = setTimeout(function () { back('hello'); }, outWait(TOUT_HELLO_MS));
+  hw = helloAt(frame, outWait(TOUT_HELLO_MS), function () { if (!hi) back('hello'); });   // ⏳ hello 시계(onf-frame.js helloWait — 문서가 오는 중·숨김·오프라인이면 더 기다린다 · 30일 fallback:thome:hello 14)
   try { frame.contentWindow.location.replace(url); } catch (e) { frame.src = url; }   // 📱 replace — 지금 길과 같은 까닭(WebKit 기록 칸)
 }
 
@@ -1423,13 +1429,13 @@ function hwSrc(t, l, warm) {
   return EXEC + '?mode=hwbook&' + q;
 }
 /** 붙인 뒤 시계 — 머리 outHello 가 안 오면 구글 판 */
-function hwOutArm() { var me = hwOut; if (me) me.tm = setTimeout(function () { hwOutBack(me, 'hello'); }, outWait(HWOUT_HELLO_MS)); }
+function hwOutArm() { var me = hwOut; if (me) me.hw = helloAt(hwFr, outWait(HWOUT_HELLO_MS), function () { if (!me.hi && !me.ok) hwOutBack(me, 'hello'); }); }   // ⏳ hello 시계(onf-frame.js helloWait — 문서가 오는 중·숨김·오프라인이면 더 기다린다)
 /** 머리가 섰다 — 노크(auth-please)까지 시계 하나 더(큰 판 · 느린 기기) */
-function hwOutHello(me) { if (!me || me !== hwOut || me.hi || me.ok) return; me.hi = true; clearTimeout(me.tm); me.tm = setTimeout(function () { hwOutBack(me, 'paint'); }, outWait(HWOUT_KNOCK_MS)); }
+function hwOutHello(me) { if (!me || me !== hwOut || me.hi || me.ok) return; me.hi = true; clearTimeout(me.tm); if (me.hw) me.hw(); me.tm = setTimeout(function () { hwOutBack(me, 'paint'); }, outWait(HWOUT_KNOCK_MS)); }
 /** 정적 판을 버리고 같은 액자에 구글 판 — 같은 t·l·warm · 노크 자물쇠(hwWin)를 비워 구글 판 노크를 받는다 */
 function hwOutBack(me, why) {
   if (!me || me !== hwOut) return;
-  clearTimeout(me.tm); hwOut = null; hwWin = null; hwOrigin = ''; hwGave = ''; if (me.go && !hwGo) hwGo = me.go;
+  clearTimeout(me.tm); if (me.hw) me.hw(); hwOut = null; hwWin = null; hwOrigin = ''; hwGave = ''; if (me.go && !hwGo) hwGo = me.go;
   if (typeof reopenLog === 'function') reopenLog('hwout-' + why);
   try { if (!outSlow(why)) ONF.frame.fallBack('hwbook', why); } catch (e) {}   // 📱 느린 망으로 물러난 구글 없는 기기는 기억 안 남김(위 outSlow)
   console.info('[onf] 정적 과제 판이 안 떴다 — 구글 판으로');
