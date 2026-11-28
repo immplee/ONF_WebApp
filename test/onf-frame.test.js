@@ -179,5 +179,62 @@ t('⛔ 🧱 학생 새 홈 시험 링크(home=v2)는 그 값 하나만 앱에 �
   assert.deepStrictEqual(run('?t=x'), []);
 });
 
+console.log('\n[⏳ hello 시계 helloWait — 문서가 오는 중·숨김·오프라인이면 물러나지 않는다 (2026-11-29 갈래 A)]');
+/* 새 vm — 가짜 시계(ms 로 골라 쏜다) · document.visibilityState · navigator.onLine 을 바꿀 수 있게 */
+function hwEnv() {
+  const T = [], h = { vis: 'visible', on: true };
+  const c = { setTimeout: (f, ms) => { T.push({ f, ms, on: true }); return T.length; }, clearTimeout: (i) => { if (T[i - 1]) T[i - 1].on = false; } };
+  vm.createContext(c);
+  vm.runInContext('var window = this; var localStorage = null; var location = { search: "", pathname: "/" };', c);
+  c.navigator = { userAgent: 'node', get onLine() { return h.on; } };
+  c.document = { addEventListener() {}, get visibilityState() { return h.vis; } };
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'assets', 'onf-frame.js'), 'utf8'), c, { filename: 'onf-frame.js' });
+  h.W = c.ONF.frame.helloWait;
+  h.fire = (ms) => T.filter((x) => x.on && x.ms === ms).forEach((x) => { x.on = false; x.f(); });
+  h.live = () => T.filter((x) => x.on).map((x) => x.ms);
+  h.el = () => { const L = []; return { L, addEventListener(k, f) { if (k === 'load') L.push(f); }, removeEventListener(k, f) { const i = L.indexOf(f); if (i >= 0) L.splice(i, 1); }, load() { L.slice().forEach((f) => f()); } }; };
+  return h;
+}
+t('문서가 왔는데(load) hello 없음 → 시한에 물러남(종전 · 깨진 판)', () => {
+  const h = hwEnv(), el = h.el(); let n = 0;
+  h.W(el, 2500, () => n++); el.load(); h.fire(2500);
+  assert.strictEqual(n, 1, '⛔ 문서가 섰는데 hello 가 없는 판을 안 물렸다');
+  assert.strictEqual(el.L.length, 0, '⛔ load 듣기를 안 걷었다');
+});
+t('문서가 아직 안 옴 → 시한에 안 물러나고 7.5초 더 · 그 안에 hello(stop) 오면 끝 · 끝내 없으면 물러남', () => {
+  const h = hwEnv(); let n = 0;
+  const stop = h.W(h.el(), 2500, () => n++); h.fire(2500);
+  assert.strictEqual(n, 0, '⛔ 문서가 오는 중인데 2.5초에 통째 구글 판으로 물러났다(fallback:*:hello)');
+  assert.deepStrictEqual(h.live(), [7500]);
+  stop(); h.fire(7500);
+  assert.strictEqual(n, 0, '⛔ hello 를 받았는데(stop) 물러났다');
+  const h2 = hwEnv(); let m = 0;
+  h2.W(h2.el(), 2500, () => m++); h2.fire(2500); h2.fire(7500);
+  assert.strictEqual(m, 1, '⛔ 10초 넘게 문서가 안 오는데 안 물러났다');
+});
+t('더 기다리는 중에 문서가 섰는데 hello 없음 → 0.3초 뒤 물러남(7.5초를 다 안 기다린다)', () => {
+  const h = hwEnv(), el = h.el(); let n = 0;
+  h.W(el, 3000, () => n++); h.fire(3000); el.load(); h.fire(300);
+  assert.strictEqual(n, 1, '⛔ 깨진 판을 7.5초나 들고 있었다');
+});
+t('화면 숨김·오프라인이면 시한이 와도 안 센다 — 돌아온 뒤 시한부터 다시', () => {
+  for (const k of ['vis', 'on']) {
+    const h = hwEnv(), el = h.el(); let n = 0;
+    h.W(el, 3000, () => n++);
+    el.load();   // 깨진 판이어도 — 숨김 동안엔 물러나지 않는다(맥 잠 깸 · 탭 멈춤)
+    if (k === 'vis') h.vis = 'hidden'; else h.on = false;
+    h.fire(3000); h.fire(3000);
+    assert.strictEqual(n, 0, '⛔ ' + k + ' — 숨김/오프라인인데 물러났다');
+    if (k === 'vis') h.vis = 'visible'; else h.on = true;
+    h.fire(3000);
+    assert.strictEqual(n, 1, '⛔ ' + k + ' — 돌아온 뒤 시한에 안 물러났다');
+  }
+});
+t('load 를 못 듣는 액자(addEventListener·removeEventListener 없음)는 종전 시한 그대로', () => {
+  const h = hwEnv(); let n = 0;
+  h.W({}, 2500, () => n++); h.fire(2500);
+  assert.strictEqual(n, 1);
+});
+
 console.log('\n' + pass + '개 통과, ' + fail + '개 실패');
 process.exit(fail ? 1 : 0);

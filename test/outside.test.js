@@ -1362,7 +1362,7 @@ ta('N6 flushWorth 의 onfOutUsed 판정은 그대로 · 링크 직행(whoQ)은 �
   assert.ok(/OUT_USED/.test(at('function flushWorth(b)', 500)), '⛔ flushWorth 의 onfOutUsed 판정이 사라졌다');
   assert.ok(!/OUT_USED/.test(at('function whoQ(s)', 400)), '⛔ whoQ 가 아직 차가운 기기를 뺀다');
   assert.ok(/var mk = mainBook\(src\), cold = homeCold\(\);/.test(src) && /opts\.hooks \|\| null, cold \? HOME_PAINT_MS_COLD : 0\);/.test(src), '⛔ 차가운 기기 첫 판 시한(쓴 표시 적기 전에 잰다)');
-  assert.ok(/tm = setTimeout\(function \(\) \{ if \(!booted\) bad\('hello'\); \}, ms \|\| OUT_MS\);/.test(src), '⛔ openApp 이 받은 시한을 안 쓴다');
+  assert.ok(/hw = helloWait\(el, ms \|\| OUT_MS, function \(\) \{ if \(!booted\) bad\('hello'\); \}\);/.test(src), '⛔ openApp 이 받은 시한을 안 쓴다');
 });
 
 ta('N7 시한 실패 사다리(종전 Ruling 6 「새 기기 첫 번째만 면제」를 대신 · 쓴 기기도 같다) — 연속 1 = 0 · 2 = 10분(그 동안 정적 0) · hello·그리기 섞여도 셈 · mismatch 는 셈에 안 들어감 · 그리면 셈 지움', async () => {
