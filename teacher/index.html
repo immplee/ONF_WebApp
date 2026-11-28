@@ -42,7 +42,7 @@ var tPre = (function () {
   try {
     var q = new URLSearchParams(location.search), sw = q.get('tout'), nv = navigator, ua = nv.userAgent || '', ls = localStorage, day = 86400000;
     var v = toutOf(sw, ls.getItem('onf_tout')), wk = v === '2';                                                                                   // = TOUT · TOUTWK(2 = WebKit·홈 화면 앱도) · 판정 한 곳(위 toutOf)
-    if (window.top !== window.self || q.get('mode') || (v !== '1' && v !== '2')) return null;
+    if (window.top !== window.self || (q.get('mode') && !(q.get('mode') === 'student' && /^[A-Za-z0-9_-]{1,40}$/.test(q.get('t') || ''))) || (v !== '1' && v !== '2')) return null;   // 🪟 학생 한 명 창도 같은 사본(= tOutSolo)
     if (sw !== '1' && sw !== '2' && Date.now() < Number(String(ls.getItem('onfTOutFail') || '').split(',')[0])) return null;                     // 물러남 기억(onf-frame.js fallBlocked 'thome' 과 같은 꼴 '<그때까지>,<연속>' · tout=1·2 는 지운다)
     if (!wk && (/iPhone|iPad|iPod/.test(ua) || (/Safari/.test(ua) && !/Chrome|Chromium|CriOS|FxiOS|Edg/.test(ua)) || (nv.platform === 'MacIntel' && nv.maxTouchPoints > 1))) return null;   // = webkitOnly
     if (!wk && (nv.standalone === true || matchMedia('(display-mode: standalone)').matches)) return null;                                       // = homeApp
@@ -540,16 +540,24 @@ function tOutExt() {
   var q = new URLSearchParams(location.search), t = q.get('t') || '', st = q.get('s') || '';
   return q.get('mode') === 'hwext' && /^[A-Za-z0-9_-]{1,40}$/.test(t) && /^h[0-9a-f]{20}$/.test(st) ? { t: t, s: st } : null;
 }
+/* 🪟 학생 한 명 창(?mode=student&t=<토큰> · 2026-11-29 구글 밖으로 C) — 같은 정적 선생님 판(Pages /teacher/?mode=student&t)이 그린다(Ownify tools/outside/teacher-boot.js solo).
+   종전엔 「학생 한 명 창은 지금 길」 — 주소로 바로 연 학생 창(북마크·새 탭)이 늘 구글 선생님 홈(첫 말 4.4초)이었다. 기억·물러남은 홈과 한 칸('thome' — 같은 판·같은 사본).
+   ⛔ 토큰 꼴은 노크 손 앞 pass 와 같은 거름 — 꼴이 틀리면 정적 판도 안 탄다(구글 판이 종전대로). */
+function tOutSolo() {
+  var q = new URLSearchParams(location.search), t = q.get('t') || '';
+  return q.get('mode') === 'student' && /^[A-Za-z0-9_-]{1,40}$/.test(t) ? t : '';
+}
 function tOutQ() {
   try {   // ⛔ 무엇이 던져도 지금 길(mount 안에서 불린다 — 여기서 던지면 로그인이 멈춘다)
     var mode = new URLSearchParams(location.search).get('mode'), ext = tOutExt();
-    if (!TOUT || (mode && !ext) || (!TOUTWK && (homeApp() || webkitOnly())) || !tchGet() || !(window.ONF && ONF.frame && ONF.frame.OUT_BOOK) || !bookAppOrigin(new URL(tOutUrl()).origin)) return false;
+    if (!TOUT || (mode && !ext && !tOutSolo()) || (!TOUTWK && (homeApp() || webkitOnly())) || !tchGet() || !(window.ONF && ONF.frame && ONF.frame.OUT_BOOK) || !bookAppOrigin(new URL(tOutUrl()).origin)) return false;
     return !ONF.frame.fallBlocked(ext ? 'hwext' : 'thome');
   } catch (e) { return false; }
 }
 function tOutOpen(fallback, LD) {
   var ext = tOutExt(), key = ext ? 'hwext' : 'thome';
-  var url = ext ? new URL('/hwext/', ONF.frame.OUT_BOOK).href + '?t=' + encodeURIComponent(ext.t) + '&s=' + encodeURIComponent(ext.s) : tOutUrl();
+  var solo = ext ? '' : tOutSolo();
+  var url = ext ? new URL('/hwext/', ONF.frame.OUT_BOOK).href + '?t=' + encodeURIComponent(ext.t) + '&s=' + encodeURIComponent(ext.s) : tOutUrl() + (solo ? '?mode=student&t=' + encodeURIComponent(solo) : '');
   var me = { org: new URL(url).origin, gone: false, drawn: false }, tm = 0;
   tOut = me;
   function back(why) {
