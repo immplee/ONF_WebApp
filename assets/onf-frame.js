@@ -380,7 +380,7 @@
       return global.fetch(u, i ? { method: 'HEAD', cache: 'no-store' } : { cache: 'no-store' }).then(function (r) {
         if (!r.ok) return null;
         if (i) return String(r.headers.get('etag') || '').replace(/^W\//, '') || null;
-        return r.json().then(function (j) { return j && typeof j.v === 'string' && j.v ? j.v : null; });
+        return r.json().then(function (j) { if (j && typeof j.p === 'string' && /^[0-9a-f]{16}$/.test(j.p)) prevV = j.p; return j && typeof j.v === 'string' && j.v ? j.v : null; });   // 🛟 p = 전 판 도장(위 prevGo)
       }).catch(function () { return null; });
     }
     /* 🔒 다시 읽어도 되나(2026-11-14 검토 — 수업 메모 초안·쓰던 댓글이 메모리뿐이라 다시 읽으면 사라졌다) — 우리 판 액자마다 {onf:'canReload'} → 1.5초 안에 모두 busy:false 일 때만.
@@ -417,6 +417,7 @@
       Promise.all(urls.map(one)).then(function (vs) {
         vs.forEach(function (v, i) { if (v === null) return; if (!(i in base)) base[i] = v; else if (base[i] !== v) isNew = true; });
         if (!isNew) return;
+        try { global.localStorage.removeItem(PREV_KEY); } catch (eP) {}   // 🛟 새 배포 — 전 판 기간 끝(다음 판부터 새 판)
         if (!told) { told = true; try { onNew(); } catch (e) {} }   // 한 번만(5분 박자·돌아옴이 겹쳐도 · 2026-11-14 검토)
         if (away) back();
       });
@@ -461,8 +462,30 @@
     return ms;
   }
   var ONF_OUT_ORIGINS = ['https://app.ownify.co.kr', 'https://onf-app.pages.dev'];
-  var ONF_OUT_BOOK = 'https://app.ownify.co.kr/book/';
-  var OUT_MINE_URL = 'https://app.ownify.co.kr/mine/';   // 🌤 밖으로 4-②(2026-10-29) ⭐ 내 문장 정적 판 — Lib 스위치 ONF_OUT_MINE 과 다른 이름
+  var ONF_OUT_BOOK = 'https://app.ownify.co.kr/book/';   // 출처 재기용(OUT_ORG) — 여는 주소는 아래 outUrl('book')(전 판이면 /prev/book/)
+  var OUT_MINE_URL = 'https://app.ownify.co.kr/mine/';   // 🌤 밖으로 4-②(2026-10-29) ⭐ 내 문장 정적 판 — Lib 스위치 ONF_OUT_MINE 과 다른 이름 · 새 판 주소(검사가 읽는다) — 여는 주소는 outUrl('mine')
+  /* 🛟 전 판으로 물러나기(2026-11-29 · 구글 비우기 2단계 B · Peter 「문제 나면 바로 전 버전으로」) — 정적 판이 **판 코드 탓**으로 못 서면
+       구글이 아니라 같은 출처의 바로 전 판(app.ownify.co.kr/prev/<판>/ · Ownify tools/outside-prev.js 가 배포 때 라이브 판을 받아 넣는다)을 연다.
+     · 같은 출처라 기기 저장소(안 보낸 쓰기 넘겨주기 · 사본)가 그대로다 — 배포별 주소(<id>.onf-app.pages.dev)는 출처가 달라 거기 남은 쓰기가 갇힌다(그래서 안 씀).
+     · 때 = PREV_WHY(판이 스스로 「못 그린다」고 말함 — 부팅 오류·그리기 오류·약속 번호·사본 꼴). 다리 늦음·망·데이터 상태·hello 시한은 전 판도 같으니 종전대로 구글.
+       ponytail: hello·paint 시한은 안 탄다(망 느림과 판 고장을 못 가른다 — 판 통째 고장은 배포 직후 연기 시험이 잡아 Pages 를 되돌린다 · outside-smoke.js).
+     · 전 판이 있는지 = 라이브 v.json 의 p(전 판 도장 · 아래 verWatch 가 처음 읽을 때 prevV) — 모르면 종전대로 구글(헛 시한 없음).
+     · 한 번 전 판으로 가면 이 기기는 PREV_MS 동안 모든 판(교재·홈·선생님 홈·과제 판)을 전 판으로 연다(판끼리 판이 섞이지 않게) · 새 배포(v.json 바뀜)면 바로 끝.
+     · 전 판도 못 서면 종전 구글(마지막 그물 — 2단계 D 전까지) · clog 줄: prev:<판>:<까닭>(전 판 열림) · prev:<판>:dead:<까닭>(전 판도 실패 → 구글).
+       두 줄은 맥 alive-watch 가 몇 분 안에 #오류_알림 카드 + 고칠 할 일로 올린다(ONF_SlackBot tools/alive-watch.js). */
+  var OUT_ORIGIN = 'https://app.ownify.co.kr', PREV_KEY = 'onfOutPrev', PREV_MS = 3600000, prevV = '';
+  var PREV_WHY = ['fail-boot', 'fail-error', 'fail-api', 'fail-copy', 'fail-x'];
+  function prevOn() { try { return Date.now() < Number(global.localStorage.getItem(PREV_KEY) || 0); } catch (e) { return false; } }
+  function outUrl(page) { return OUT_ORIGIN + (prevOn() ? '/prev/' : '/') + page + '/'; }
+  function prevGo(pan, why) {   // true = 부른 쪽이 같은 액자에 전 판(outUrl)으로 다시 연다 · false = 종전대로(물러남 기억 + 구글)
+    why = String(why || 'x').replace(/[^a-z-]/g, '').slice(0, 20) || 'x';
+    if (PREV_WHY.indexOf(why) < 0) return false;
+    if (prevOn()) { whoBeacon({ k: 'err', c: 'prev:' + pan + ':dead:' + why }); return false; }   // 전 판도 못 섰다 — 구글(마지막 그물)
+    if (!prevV) return false;
+    try { global.localStorage.setItem(PREV_KEY, String(Date.now() + PREV_MS)); } catch (e) { return false; }   // 못 적으면 다음 판이 새 판으로 가 판이 섞인다 — 종전대로
+    whoBeacon({ k: 'err', c: 'prev:' + pan + ':' + why });
+    return true;
+  }
   var OUT_MS = 2500;
   /* ⏳ hello 시계 한 곳(2026-11-29 갈래 A — 30일 clog fallback:thome:hello 14 · book:hello 8 · hwbook:hello 4: 판이 시한(2.5~3초) 안에 첫 말을 못 해 통째 구글 판(8~13초)으로 갔다).
        판의 hello 는 문서 맨 앞 스크립트다 → 「문서가 왔는데 hello 가 없다」= 판이 깨졌다 · 「문서가 아직 안 왔다」= 망이 느리다(그러면 구글 판은 더 느리다).
@@ -510,11 +533,16 @@
       u = 액자가 열 주소(숨긴 판이면 park=1 까지) · 답 = openApp 과 같은 {stop, stuck}. */
   function outOpen(el, u, cf, tok, onBack) {
     try { global.localStorage.setItem('onfOutUsed', String(Date.now())); } catch (eU) {}
-    return openApp(el, /[?&]mode=mine(&|$)/.test(u) ? OUT_MINE_URL : ONF_OUT_BOOK, u, cf, function (why) {
-      try { console.info('[onf] 정적 판이 안 떴다 — 지금 길로 다시'); } catch (eC) {}
-      fallBack('book', why);
-      onBack(why);
-    }, tok);
+    var cur, h = { stop: function () { cur.stop(); }, stuck: function () { return cur.stuck(); } };   // 🛟 전 판으로 다시 열어도 부른 쪽 손잡이 하나(stop 이 지금 판을 멈춘다)
+    (function go() {
+      cur = openApp(el, outUrl(/[?&]mode=mine(&|$)/.test(u) ? 'mine' : 'book'), u, cf, function (why) {
+        if (prevGo('book', why)) return go();   // 🛟 위 「전 판으로 물러나기」
+        try { console.info('[onf] 정적 판이 안 떴다 — 지금 길로 다시'); } catch (eC) {}
+        fallBack('book', why);
+        onBack(why);
+      }, tok);
+    })();
+    return h;
   }
   /* ═══ 🖨️ 프린트용 교재 정적 먼저(2026-11-12 Peter 「아직 구글에 있는 건 전부 구글 밖으로」) ═══
      종전: 프린트용 교재(?fileId=…&mode=print)는 늘 구글 doGet — 열 때마다 스프레드시트를 열어(0.5~2.5초) 서버에서 화면을 지었다.
@@ -1142,7 +1170,7 @@
       }
       flushLive.push(done);
       global.addEventListener('message', onMsg);
-      oe = openApp(el, ONF_OUT_BOOK, b + (b.indexOf('?') < 0 ? '?' : '&') + 'park=1', null, done, opts.tok);
+      oe = openApp(el, outUrl('book'), b + (b.indexOf('?') < 0 ? '?' : '&') + 'park=1', null, done, opts.tok);
       tm = setTimeout(done, FLUSH_MS);
     }
     function bookMake(src, parked, out, cf) {
@@ -1630,7 +1658,9 @@
       function end() { done = true; clearTimeout(tm); if (hw) hw(); global.removeEventListener('message', onMsg); }
       function back(why) {
         if (done) return;
-        end(); homeGone = true;
+        end();
+        if (prevGo('home', why)) return mainHome();   // 🛟 위 「전 판으로 물러나기」 — 같은 액자에 전 판 홈(사본은 다시 묻는다 · ≈0.1초)
+        homeGone = true;
         console.info('[onf] 정적 홈이 안 떴다 — 지금 길로 다시');
         fallBack('home', why);   // 🔁 위 물러남 기억(까닭별)
         appWin = null; histWin = null; histOrigin = ''; bookHome = null; bookHomeOrigin = '';
@@ -1668,7 +1698,8 @@
         if (pend) boot(pend);
       });
       hw = helloWait(frameEl, OUT_MS, function () { back('hello'); });   // hello 없음 — 정적 홈이 안 실렸다(slow) · ⏳ 위 hello 시계
-      try { if (frameEl.isConnected && frameEl.contentWindow) frameEl.contentWindow.location.replace(ONF_OUT_HOME_URL); else frameEl.src = ONF_OUT_HOME_URL; } catch (e) { frameEl.src = ONF_OUT_HOME_URL; }   // 📱 replace — openExec 끝 주석
+      var hu = outUrl('home');   // 🛟 전 판이면 /prev/home/
+      try { if (frameEl.isConnected && frameEl.contentWindow) frameEl.contentWindow.location.replace(hu); else frameEl.src = hu; } catch (e) { frameEl.src = hu; }   // 📱 replace — openExec 끝 주석
     }
     var wq = whoQ(src);
     /* ⭐ 첫 판이 내 문장 주소(?mode=mine · 학생 토큰)면 판(bookMake)과 같은 정적 /mine/ 먼저(들어가는 길 점검 2026-11-20) — 종전엔 이 갈래가 없어 늘 구글 판이었다:
@@ -1679,12 +1710,13 @@
       var cold = homeCold();   // ⛔ 아래에서 onfOutUsed 를 지금으로 적기 **전에** 잰다(교재 첫 판 갈래와 같다)
       mainOut = true; flushStop();
       try { global.localStorage.setItem(OUT_USED, String(Date.now())); } catch (eU) {}
-      openApp(frameEl, OUT_MINE_URL, src, null, function (why) {
+      (function go() { openApp(frameEl, outUrl('mine'), src, null, function (why) {
+        if (prevGo('book', why)) return go();   // 🛟 위 「전 판으로 물러나기」
         console.info('[onf] 첫 판 정적 내 문장이 안 떴다 — 지금 길로 다시');
         fallBack('book', why);
         mainOut = false; appWin = null; histWin = null; histOrigin = '';
         mainExec();
-      }, opts.tok, opts.hooks || null, cold ? HOME_PAINT_MS_COLD : 0);
+      }, opts.tok, opts.hooks || null, cold ? HOME_PAINT_MS_COLD : 0); })();
     }
     /* 🖨️ 프린트용 교재(opts.print — index.html 이 mode=print 일 때만 넘긴다 · 위 printOut) — 정적 판을 열었으면 여기서 끝 · 못 서면 같은 액자에 지금 길(mainExec).
        그린 뒤 물러나면(정적 판에서만 못 여는 회차) 보던 회차로 연다 — 주소의 sheetName 만 바꾼다. */
@@ -1701,13 +1733,14 @@
       function onQ(ev) { if (mainOut && ev && ev.data && ev.data.onf === 'outQueue' && ev.source === frameEl.contentWindow && ev.origin === OUT_ORG) outPend(mk, ev.data.n); }   // 🧺 그 액자 창 · 정적 판 출처만
       try { global.localStorage.setItem(OUT_USED, String(Date.now())); } catch (eU) {}
       mainOut = true; flushStop(); global.addEventListener('message', onQ);
-      openApp(frameEl, ONF_OUT_BOOK, src, cf, function (why) {
+      (function go() { openApp(frameEl, outUrl('book'), src, cf, function (why) {
+        if (prevGo('book', why)) return go();   // 🛟 위 「전 판으로 물러나기」
         console.info('[onf] 첫 판 정적 판이 안 떴다 — 지금 길로 다시');
         fallBack('book', why);   // 🔁 위 물러남 기억(까닭별)
         mainOut = false; global.removeEventListener('message', onQ);
         appWin = null; histWin = null; histOrigin = '';   // 죽은 정적 창을 가리키지 않게(판 물러남과 같게 · 지금 길 노크가 다시 정한다)
         mainExec();
-      }, opts.tok, opts.hooks || null, cold ? HOME_PAINT_MS_COLD : 0);
+      }, opts.tok, opts.hooks || null, cold ? HOME_PAINT_MS_COLD : 0); })();
     });
     else mainExec();   // 🟠 hooks = 첫 화면 로고 로딩(index.html · onf-load.js) · 🔐 여러 계정 우회(위) — 못 열면 index.html 의 「불러오는 중」 자리에 안내 · 기억은 홈 액자만 정한다
     preEarly();   // 🚀 홈 요청이 먼저 나간 **뒤** — 홈이 더 중요하다(둘이 같이 받는다)
@@ -1870,7 +1903,8 @@
     hideToken: hideToken, mount: mount, getToken: getToken, withToken: withToken, TOKEN_KEY: TOKEN_KEY,
     tokenFromPath: tokenFromPath,
     openExec: openExec,   // 🔐 선생님 껍데기 판도 쓴다(teacher/index.html bookMake)
-    openApp: openApp, OUT_BOOK: ONF_OUT_BOOK,   // 🌤 선생님 껍데기 정적 판도 같은 손·같은 주소(밖으로 4-① 2026-10-28 · teacher/index.html bookMake)
+    openApp: openApp, get OUT_BOOK() { return outUrl('book'); },   // 🌤 선생님 껍데기 정적 판도 같은 손·같은 주소(밖으로 4-① 2026-10-28 · teacher/index.html bookMake) · 🛟 전 판이면 /prev/book/ — 다른 판은 '../teacher/' 처럼 이 주소에 붙여 짓는다
+    prevGo: prevGo,   // 🛟 전 판으로 물러나기(위) — 선생님 껍데기 정적 홈·과제 판·확장 창도 이 하나
     printOut: printOut,   // 🖨️ 프린트용 교재 정적 먼저(2026-11-12 · index.html 이 mode=print 일 때만 부른다)
     outOpen: outOpen,   // 🌤 교재 판을 정적 판으로 여는 한 함수(학생·선생님 bookMake · 선생님 「교재 옆에」 · 2026-10-31 넓히기)
     fallBack: fallBack, fallBlocked: fallBlocked, fallOk: fallOk, helloWait: helloWait,   // 🔁 물러남 기억 한 곳(위 FALL_KEY) — 선생님 껍데기 정적 홈·정적 교재도 이 셋만

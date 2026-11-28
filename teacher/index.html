@@ -537,7 +537,7 @@ function tPreTake(tk) {
   var x = tPre; tPre = null;
   return x.tk === tk && x.p && typeof x.p.then === 'function' ? x.p : null;
 }
-function tOutUrl() { try { return new URL('/teacher/', ONF.frame.OUT_BOOK).href; } catch (e) { return ''; } }   // 정적 판 주소 = 교재 정적 판과 같은 출처(onf-frame.js 상수)
+function tOutUrl() { try { return new URL('../teacher/', ONF.frame.OUT_BOOK).href; } catch (e) { return ''; } }   // 🛟 '../' — OUT_BOOK 이 전 판(/prev/book/)이면 /prev/teacher/   // 정적 판 주소 = 교재 정적 판과 같은 출처(onf-frame.js 상수)
 /* 🖥️ 과제 판 화면 확장 창(mode=hwext · 2026-11-01 밖으로 설계 ⑬ · Peter 「매 수업 쓴다」) — 같은 정적 먼저 손으로 Pages /hwext/?t&s(Ownify tools/outside/hwext-boot.js · 보기 = Worker /t/stu hwv).
    판 말: outHello(머리) → 노크 auth-please = 섰다(답은 입장권 — 아래 노크 손 appTch) · outFail·시한·입장권 없음 = 같은 액자에 구글 판(appSrc = exec?mode=hwext&t&s&ext=1 · 종전) + 물러남 기억 'hwext'.
    ⛔ 주소 값은 노크 손 앞 pass 와 같은 거름(학생 토큰 꼴 · 세트 h+20 hex) — 꼴이 틀리면 정적 판도 안 탄다(구글 판이 종전대로 말한다). */
@@ -562,12 +562,13 @@ function tOutQ() {
 function tOutOpen(fallback, LD) {
   var ext = tOutExt(), key = ext ? 'hwext' : 'thome';
   var solo = ext ? '' : tOutSolo();
-  var url = ext ? new URL('/hwext/', ONF.frame.OUT_BOOK).href + '?t=' + encodeURIComponent(ext.t) + '&s=' + encodeURIComponent(ext.s) : tOutUrl() + (solo ? '?mode=student&t=' + encodeURIComponent(solo) : '');
+  var url = ext ? new URL('../hwext/', ONF.frame.OUT_BOOK).href + '?t=' + encodeURIComponent(ext.t) + '&s=' + encodeURIComponent(ext.s) : tOutUrl() + (solo ? '?mode=student&t=' + encodeURIComponent(solo) : '');
   var me = { org: new URL(url).origin, gone: false, drawn: false }, tm = 0, hw = null, hi = false;
   tOut = me;
   function back(why) {
     if (me.gone || me.drawn) return;
     me.gone = true; clearTimeout(tm); if (hw) hw(); window.removeEventListener('message', onMsg);
+    if (ONF.frame.prevGo && ONF.frame.prevGo(key, why)) return tOutOpen(fallback, LD);   // 🛟 전 판으로 물러나기(onf-frame.js prevGo) — 같은 액자에 /prev/ 판
     if (typeof reopenLog === 'function') reopenLog((ext ? 'hwext-' : 'tout-') + why);
     if (!outSlow(why)) ONF.frame.fallBack(key, why);   // 📱 위 outSlow · 🔁 물러남 기억 한 곳(onf-frame.js · 까닭별 · clog fallback:thome:<까닭>:<연속>)
     console.info('[onf] 정적 선생님 홈이 안 떴다 — 지금 길로 다시');
@@ -1414,7 +1415,7 @@ var HWOUTV = (function () {
   try { sw = new URLSearchParams(location.search).get('hwout'); if (sw === '1' || sw === '0') { localStorage.setItem('onf_hwout', sw); if (sw === '1') localStorage.removeItem('onfHwOutFail'); } kept = localStorage.getItem('onf_hwout'); } catch (e) {}
   return sw === '1' || sw === '0' ? sw : kept === '1' || kept === '0' ? kept : HWOUT_DEF;
 })();
-function hwOutUrl() { try { return new URL('/hwbook/', ONF.frame.OUT_BOOK).href; } catch (e) { return ''; } }   // 정적 판 출처 = 교재·선생님 홈 정적 판과 같은 곳(onf-frame.js 상수)
+function hwOutUrl() { try { return new URL('../hwbook/', ONF.frame.OUT_BOOK).href; } catch (e) { return ''; } }   // 🛟 '../' — 전 판이면 /prev/hwbook/   // 정적 판 출처 = 교재·선생님 홈 정적 판과 같은 곳(onf-frame.js 상수)
 function hwOutQ() {
   try {   // ⛔ 무엇이 던져도 구글 판(지금 길)
     if (HWOUTV !== '1' || !tchGet() || (!TOUTWK && (homeApp() || webkitOnly())) || !(window.ONF && ONF.frame && ONF.frame.OUT_BOOK) || !bookAppOrigin(new URL(hwOutUrl()).origin)) return false;
@@ -1435,7 +1436,14 @@ function hwOutHello(me) { if (!me || me !== hwOut || me.hi || me.ok) return; me.
 /** 정적 판을 버리고 같은 액자에 구글 판 — 같은 t·l·warm · 노크 자물쇠(hwWin)를 비워 구글 판 노크를 받는다 */
 function hwOutBack(me, why) {
   if (!me || me !== hwOut) return;
-  clearTimeout(me.tm); if (me.hw) me.hw(); hwOut = null; hwWin = null; hwOrigin = ''; hwGave = ''; if (me.go && !hwGo) hwGo = me.go;
+  clearTimeout(me.tm); if (me.hw) me.hw();
+  if (ONF.frame.prevGo && ONF.frame.prevGo('hwbook', why) && hwFr) {   // 🛟 전 판으로 물러나기(onf-frame.js prevGo) — 같은 액자에 /prev/hwbook/ · 같은 t·l·warm · 시계 다시(위 hwOutArm)
+    var pu = hwOutUrl() + '?' + me.q, pf = hwFr;
+    hwOut = { org: me.org, q: me.q, tm: 0, hi: false, ok: false, go: me.go };
+    try { pf.contentWindow.location.replace(pu); } catch (e) { pf.src = pu; }
+    hwOutArm(); return;
+  }
+  hwOut = null; hwWin = null; hwOrigin = ''; hwGave = ''; if (me.go && !hwGo) hwGo = me.go;
   if (typeof reopenLog === 'function') reopenLog('hwout-' + why);
   try { if (!outSlow(why)) ONF.frame.fallBack('hwbook', why); } catch (e) {}   // 📱 느린 망으로 물러난 구글 없는 기기는 기억 안 남김(위 outSlow)
   console.info('[onf] 정적 과제 판이 안 떴다 — 구글 판으로');
