@@ -343,10 +343,28 @@ t('HX 🖥️ 화면 확장 창(mode=hwext · 2026-11-01) — 입장권·켬이�
   }
 });
 
-t('B4 입장권 없음·만료 · 학생 한 명 창(mode=student)·과제 판(hwbook) · 홈 화면 앱(standalone) · WebKit(맥 사파리·아이폰 크롬·아이패드) → 정적 먼저 안 함', async () => {
+t('B1s 🪟 학생 한 명 창(?mode=student&t · 2026-11-29 구글 밖으로 C) — 정적 선생님 판에 mode·t 를 실어 먼저(/teacher/?mode=student&t) · outBoot·그림·물러남은 홈과 같은 칸(thome) · 물러나면 구글 학생 창(같은 mode·t)', async () => {
+  const cell = tchCell(20), tk = JSON.parse(cell).tk, SURL = TURL + '?mode=student&t=Tok_1';
+  const R = boot({ onf_tch: cell, onf_tout: '1' }, { search: '?mode=student&t=Tok_1' });
+  login(R);
+  assert.deepStrictEqual(R.nav, [SURL], '⛔ 학생 창 정적 판을 먼저 안 열었다: ' + JSON.stringify(R.nav));
+  R.fromApp({ onf: 'outHello' });
+  assert.deepStrictEqual(R.sentTo(APP), [{ onf: 'outBoot', tk }]);
+  R.fromApp({ onf: 'homeDrawn' }); R.advance(60000);
+  assert.deepStrictEqual(R.nav, [SURL]); assert.ok(!('onfTOutFail' in R.ls));
+  const store = { onf_tch: cell, onf_tout: '1' }, Q = boot(store, { search: '?mode=student&t=Tok_1' }); login(Q);
+  Q.fromApp({ onf: 'outFail', why: 'copy' });
+  const g = Q.opened().filter((u) => /AKfycb/.test(u));
+  assert.ok(g.length && /mode=student/.test(g[0]) && /t=Tok_1/.test(g[0]), '⛔ 물러난 길이 구글 학생 창(같은 mode·t)이 아니다: ' + JSON.stringify(Q.opened()));
+  assert.ok(/,1$/.test(String(store.onfTOutFail)), '⛔ 물러남 기억(thome)이 없다');
+  const B = boot({ onf_tch: cell, onf_tout: '1', onfTOutFail: (Date.now() + 3600e3) + ',1' }, { search: '?mode=student&t=Tok_1' }); login(B);
+  assert.ok(!B.staticOpen() && B.execOpen(), '⛔ 물러남 기억이 막는 동안 또 정적 판');
+});
+
+t('B4 입장권 없음·만료 · 꼴 틀린 학생 한 명 창(mode=student)·과제 판(hwbook) · 홈 화면 앱(standalone) · WebKit(맥 사파리·아이폰 크롬·아이패드) → 정적 먼저 안 함', async () => {
   const st = (o) => Object.assign({ onf_tout: '1' }, o);
-  for (const [store, opt] of [[st({}), {}], [st({ onf_tch: tchCell(-1) }), {}], [st({ onf_tch: tchCell(20) }), { search: '?mode=student&t=Tok_1' }],
-    [st({ onf_tch: tchCell(20) }), { search: '?mode=hwbook&t=Tok_1' }], [st({ onf_tch: tchCell(20) }), { nav: { standalone: true } }],
+  for (const [store, opt] of [[st({}), {}], [st({ onf_tch: tchCell(-1) }), {}], [st({ onf_tch: tchCell(20) }), { search: '?mode=student&t=Tok_bad<' }],
+    [st({ onf_tch: tchCell(20) }), { search: '?mode=student' }], [st({ onf_tch: tchCell(20) }), { search: '?mode=hwbook&t=Tok_1' }], [st({ onf_tch: tchCell(20) }), { nav: { standalone: true } }],
     [st({ onf_tch: tchCell(20) }), { nav: MACSAFARI }], [st({ onf_tch: tchCell(20) }), { nav: IPHONE }], [st({ onf_tch: tchCell(20) }), { nav: IPAD }]]) {
     const R = boot(store, opt);
     login(R);
@@ -504,7 +522,7 @@ const eligible = (o) => Object.assign({ onf_tout: '1', onf_tch: tchCell(20) }, o
 const PRE_CASES = [[eligible({}), {}], [{ onf_tch: tchCell(20) }, { search: '?tout=1' }], [eligible({}), { search: '?tout=0' }], [{ onf_tch: tchCell(20) }, {}],
   [eligible({ onf_tch: tchCell(-1) }), {}], [eligible({ onf_tch: '{bad' }), {}], [{ onf_tout: '1' }, {}], [eligible({ onfTOutFail: (Date.now() + 3600000) + ',3' }), {}],
   [eligible({ onfTOutFail: (Date.now() + 3600000) + ',3' }), { search: '?tout=1' }], [eligible({ onfTOutFail: String(Date.now() - 2 * 86400000) }), {}], [eligible({ onfTOutFail: '0,1' }), {}], [eligible({ onfTOutFail: (Date.now() - 1) + ',2' }), {}], [eligible({ onf_devkey_off: String(Date.now()) }), {}],
-  [eligible({}), { search: '?mode=student&t=Tok_1' }], [eligible({}), { search: '?mode=hwbook&t=Tok_1' }], [eligible({}), { nav: { standalone: true } }],
+  [eligible({}), { search: '?mode=student&t=Tok_1' }], [eligible({}), { search: '?mode=student&t=a<b' }], [eligible({}), { search: '?mode=student' }], [eligible({}), { search: '?mode=hwbook&t=Tok_1' }], [eligible({}), { nav: { standalone: true } }],
   [eligible({}), { nav: MACSAFARI }], [eligible({}), { nav: IPHONE }], [eligible({}), { nav: IPAD }],
   //   📱 tout=2(WebKit·홈 화면 앱도) — 기억값 · 주소 · 그날 물러남 · 열쇠 꺼짐 기기도 · mode 는 여전히 안 함
   [eligible({ onf_tout: '2' }), { nav: MACSAFARI }], [eligible({ onf_tout: '2' }), { nav: IPHONE }], [eligible({ onf_tout: '2' }), { nav: IPAD }], [eligible({ onf_tout: '2' }), { nav: Object.assign({ standalone: true }, IPAD) }],
@@ -553,8 +571,11 @@ t('W1 tout=2 · WebKit·홈 화면 앱 + 입장권 → 구글 버튼 없이 곧�
     login(R); await tick(); await tick();   // 나중에 구글 로그인(다른 길에서 prompt)이 와도 다시 열지 않는다
     assert.deepStrictEqual(R.nav, [TURL], '⛔ 로그인이 다시 열기를 불렀다');
   }
-  //   입장권 없음 · 그날 물러남 기억 · 학생 한 명 창 = 종전대로 로그인 화면(구글 버튼)
-  for (const [st, sr] of [[{ onf_tout: '2' }, ''], [{ onf_tout: '2', onf_tch: tchCell(20), onfTOutFail: (Date.now() + 3600000) + ',2' }, ''], [{ onf_tout: '2', onf_tch: tchCell(20) }, '?mode=student&t=abc']]) {
+  //   🪟 학생 한 명 창(꼴 맞는 t · 2026-11-29)도 곧장 정적 판(그 mode·t) — 구글 버튼 없이
+  { const P = boot({ onf_tout: '2', onf_tch: tchCell(20) }, { nav: IPAD, search: '?mode=student&t=abc' });
+    assert.ok(P.g.tchOnly && P.nav.length === 1 && P.nav[0] === TURL + '?mode=student&t=abc', '⛔ 아이패드 학생 창이 정적 판으로 곧장 안 갔다: ' + JSON.stringify(P.nav)); }
+  //   입장권 없음 · 그날 물러남 기억 · 꼴 틀린 학생 한 명 창 = 종전대로 로그인 화면(구글 버튼)
+  for (const [st, sr] of [[{ onf_tout: '2' }, ''], [{ onf_tout: '2', onf_tch: tchCell(20), onfTOutFail: (Date.now() + 3600000) + ',2' }, ''], [{ onf_tout: '2', onf_tch: tchCell(20) }, '?mode=student&t=a%3Cb']]) {
     const L = boot(st, { nav: IPAD, search: sr });
     assert.ok(L.nav.length === 0 && !L.g.tchOnly && L.g.document.getElementById('lock').hidden !== true, '⛔ 정적 먼저를 못 탈 때 로그인 화면이 아니다: ' + JSON.stringify(st) + sr);
   }
