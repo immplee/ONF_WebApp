@@ -587,12 +587,14 @@
       go(wBase());
     });
   }
-  /** 📖 교재 주소 → /who 몸통(교재 하나) — 공유 교재 주소(fileId(+sheetName) · slug)만 · 선생님(ttok)·덱(view=cards)·다른 화면(mode) = null.
-      링크 직행(whoQ)과 판 사본 힌트(bookCfFor)가 같이 쓴다(2026-10-30 「같은 지붕」). */
+  /** 📖 교재 주소 → /who 몸통(교재 하나) — 공유 교재 주소(fileId(+sheetName) · slug)만 · 선생님(ttok)·다른 화면(mode) = null.
+      링크 직행(whoQ)과 판 사본 힌트(bookCfFor)가 같이 쓴다(2026-10-30 「같은 지붕」).
+      🗂️ 덱(view=cards)도 받는다(2026-11-29 구글 밖으로 C) — 몸통은 교재·회차뿐(view 안 실음 · /who 는 교재만 안다) · 정적 판이 같은 힌트로 Worker boot + 덱 응용(/book/ep)을 따로 받는다
+        (Ownify tools/outside/boot.js epAsk · 밖으로 7 · 2026-11-15). 종전엔 덱 링크 직행·힌트 없는 덱 판이 늘 구글 판이었다(4-② 때 Worker 덱이 없었다). */
   function whoAsk(s) {
     try {
       var q = new URL(s).searchParams, f = q.get('fileId'), g = q.get('slug'), h = q.get('sheetName');
-      if ((!f && !g) || q.get('ttok') || q.get('view') === 'cards' || (q.get('mode') && q.get('mode') !== 'share')) return null;   // 공유 교재 링크만(최종 검토 F3) — 다른 화면은 /who 가 모른다
+      if ((!f && !g) || q.get('ttok') || (q.get('mode') && q.get('mode') !== 'share')) return null;   // 공유 교재 링크만(최종 검토 F3) — 다른 화면은 /who 가 모른다 · 덱은 위 머리말
       return f ? { f: f, s: h } : { slug: g };
     } catch (e) { return null; }
   }
@@ -1574,7 +1576,7 @@
        차가운 기기(onfOutUsed 없음·14일 넘음)도 묻는다 — 첫 판 hello 시한만 HOME_PAINT_MS_COLD(2026-11-01 · 종전엔 그 기기를 뺐다).
        안 뜨면(outFail·hello 없음) 같은 액자에 종전 openExec(여러 계정 우회·로고 신호 그대로) · 물러남 기억(위 fallBack 'book'). 정적 판은 src 의 embed 를 따른다(링크 직행 = 판 단추 없음 · boot.js). */
     function mainExec(navStart) { openExec(frameEl, src, opts.wait || null, null, true, opts.hooks || null, navStart === true); }
-    function whoQ(s) {   // 🗂️ 덱 링크 직행은 지금 길 그대로(4-② — 덱은 홈 out:1 만 · outOk 가 덱을 안 거른다 · whoAsk 가 거른다)
+    function whoQ(s) {   // 🗂️ 덱 링크 직행도 정적 판(2026-11-29 · 위 whoAsk 머리말)
       try {
         var a = whoAsk(s);
         if (!a || !outOk(s)) return null;
