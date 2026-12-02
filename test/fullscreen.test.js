@@ -238,6 +238,7 @@ t('🖥️ 모니터 창 갈아타기 = 문서 그대로 · 겹 액자(2026-12-0
   const ls = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
   const p = monPair(), boxes = [], old = { replaced: [], style: {} };
   p.m.g.localStorage = ls; p.m.g.ONF.api = { EXEC: 'https://script.google.com/macros/s/X/exec' };
+  const hist = []; p.m.g.history = { state: { k: 1 }, replaceState: (st, ti, u) => hist.push([st, u]) };
   const mk = (tag) => { const e = { tag, style: {}, kids: [], className: '', isConnected: true, setAttribute() {}, appendChild(c) { e.kids.push(c); }, addEventListener() {}, removeEventListener() {} };
     if (tag === 'iframe') e.contentWindow = { got: [], location: { replace(u) { e.loads = (e.loads || []).concat(u); } }, postMessage(m, o) { e.contentWindow.got.push([m, o]); } }; return e; };
   p.m.doc.createElement = mk; p.m.doc.body = { appendChild: (x) => { if (/onf-monbox/.test(x.className || '')) boxes.push(x); else p.app.push(x); } };
@@ -249,17 +250,41 @@ t('🖥️ 모니터 창 갈아타기 = 문서 그대로 · 겹 액자(2026-12-0
   const hx = boxes[0] && boxes[0].kids[0];
   assert.ok(hx && /^https:\/\/app\.ownify\.co\.kr\/hwext\/\?t=T2&s=h0123456789abcdef0123$/.test((hx.loads || [])[0]), '⛔ 겹 액자에 정적 확장 판을 안 열었다 ' + JSON.stringify(hx && hx.loads));
   assert.deepStrictEqual(old.replaced, ['about:blank'], '⛔ 처음 판을 안 비웠다(안 보이는 채 옛 학생을 따라간다)');
+  assert.deepStrictEqual(hist, [[{ k: 1 }, '/teacher/?mode=hwext&t=T2&s=h0123456789abcdef0123&ext=1']], '⛔ 주소를 지금 화면으로 안 바꿨다(새로고침·탭 되살림이 옛 화면으로 선다)');
   p.m.send({ onf: 'auth-please' }, p.m.frame(p.m.g), OUT);
   assert.ok(!hx.contentWindow.got.length, '⛔ 겹 액자가 아닌 창에 입장권을 줬다');
   p.m.send({ onf: 'auth-please' }, hx.contentWindow, 'https://evil.example');
   assert.ok(!hx.contentWindow.got.length, '⛔ 남의 출처로 입장권을 줬다');
   p.m.send({ onf: 'auth-please' }, hx.contentWindow, OUT);
   assert.deepStrictEqual(JSON.parse(JSON.stringify(hx.contentWindow.got)), [[{ onf: 'auth', token: tk, hist: 0 }, OUT]], '⛔ 정적 확장 판 노크에 입장권을 안 줬다');
+  /* 📖 「교재 옆에」 — 옆 교재(embed=1) · 보이는 옆 교재는 미리 띄우기가 안 건드린다 · go 로 다른 화면 갔다 같은 수업 자료로 돌아오면 옆 교재 그대로 */
+  const SIDE = 'https://class.ownify.co.kr/?t=T2&mode=share&fileId=F9&sheetName=E2&ttok=TT&tsg=SG&ext=1';
+  p.m.send({ onf: 'extBook', href: SIDE }, hx.contentWindow, OUT);
+  const bk = boxes[1] && boxes[1].kids[0], bkBox = boxes[1];
+  const loads = () => (bk.loads || []).concat(bk.src ? [bk.src] : []);
+  assert.ok(bk && /^https:\/\/script\.google\.com\/macros\/s\/X\/exec\?t=T2&fileId=F9&sheetName=E2&mode=share&ttok=TT&tsg=SG&embed=1&ext=1$/.test(loads()[0]) && bkBox.style.visibility === '',
+    '⛔ 옆 교재를 선생님 껍데기와 같게(지금 길 · embed=1) 안 열었다 ' + JSON.stringify(loads()));
+  p.m.send({ onf: 'extBookPre', href: SIDE.replace('F9', 'F8') }, hx.contentWindow, OUT);
+  assert.ok(bkBox.style.visibility === '' && loads().length === 1, '⛔ 미리 띄우기가 보이는 옆 교재를 숨기거나 갈아 끼웠다');
+  p.m.send({ onf: 'extBook', href: 'https://evil.example/?t=T2&mode=share' }, hx.contentWindow, OUT);
+  assert.ok(bkBox.style.visibility === '', '⛔ 모르는 꼴 주소에 옆 교재를 숨겼다(선생님 껍데기는 그대로)');
   const BK = 'https://class.ownify.co.kr/?t=T2&mode=share&fileId=F2&sheetName=E1&ttok=TT&tas=Peter&tsg=SG&ext=1';
   p.t.send({ onf: 'monGo', url: BK }, book, OUT);
   assert.deepStrictEqual(p.rep, [], '⛔ 교재로 갈아탈 때 문서를 옮겼다');
-  const bk = boxes[1] && boxes[1].kids[0];
-  assert.ok(bk && /^https:\/\/app\.ownify\.co\.kr\/book\/$/.test((bk.loads || [])[0]), '⛔ 교재 겹 액자에 정적 판을 안 열었다 ' + JSON.stringify(bk && bk.loads));
+  assert.ok(/^https:\/\/script\.google\.com\/macros\/s\/X\/exec\?t=T2&fileId=F2&sheetName=E1&mode=share&ttok=TT&tas=Peter&tsg=SG&ext=1$/.test(loads()[1]) && bkBox.style.visibility === '',
+    '⛔ 교재(선생님 보기)를 첫 판과 같은 지금 길로 안 열었다 ' + JSON.stringify(loads()));
+  p.t.send({ onf: 'monGo', url: HW }, book, OUT);
+  assert.ok(/fileId=F9&.*embed=1/.test(loads()[2]) && bkBox.style.visibility === '', '⛔ 같은 수업 자료로 돌아왔는데 옆 교재가 사라졌다(판은 다시 안 읽어 extBook 을 다시 안 보낸다) ' + JSON.stringify(loads()));
+  p.m.send({ onf: 'extBook', href: '' }, hx.contentWindow, OUT);
+  assert.strictEqual(bkBox.style.visibility, 'hidden', '⛔ 빈 주소(과제 판으로 돌아옴)에 옆 교재를 안 숨겼다');
+  /* ⭐ 내 문장 = 정적 /mine/(첫 판과 같다) · 물러남 기억이면 지금 길 */
+  const MN = 'https://class.ownify.co.kr/?t=T3&mode=mine&ttok=TT&tsg=' + 'S'.repeat(43) + '&ext=1';
+  p.t.send({ onf: 'monGo', url: MN }, book, OUT);
+  assert.ok(/^https:\/\/app\.ownify\.co\.kr\/mine\/$/.test(loads()[3]), '⛔ 내 문장을 정적 판으로 안 열었다 ' + JSON.stringify(loads()));
+  store.onfOut = '0';
+  p.t.send({ onf: 'monGo', url: MN.replace('T3', 'T4') }, book, OUT);
+  assert.ok(/^https:\/\/script\.google\.com\/.*t=T4&mode=mine/.test(loads()[4]), '⛔ 이 기기 out=0 인데 정적 판을 열었다 ' + JSON.stringify(loads()));
+  delete store.onfOut;
   p.t.send({ onf: 'monGo', url: HW.replace('T2', 'T5').replace('0123&', '0124&') }, book, OUT);
   p.m.send({ onf: 'outFail', why: 'bridge' }, hx.contentWindow, OUT);
   assert.deepStrictEqual(p.rep, [HW.replace('T2', 'T5').replace('0123&', '0124&')], '⛔ 정적 확장 판이 못 섰는데 종전대로 안 옮겼다(빈 화면에 갇힘)');
