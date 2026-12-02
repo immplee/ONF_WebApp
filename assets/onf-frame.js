@@ -1820,7 +1820,7 @@
         return;
       }
       if (!extOk(d.url)) return;
-      if (xw && !xw.closed) { clearTimeout(xLone); xLone = 0; if (xOwner && xOwner.win !== ev.source) xTell(false); xOwner = a; try { xw.location.href = d.url; xw.focus(); } catch (e) {} xTell(true); return; }   // 이미 열림 — 그 창에서 새 교재로
+      if (xw && !xw.closed) { clearTimeout(xLone); xLone = 0; if (xOwner && xOwner.win !== ev.source) xTell(false); xOwner = a; try { if (MCH && xw.location.origin === global.location.origin) monPost({ k: 'go', url: String(d.url) }); else xw.location.href = d.url; xw.focus(); } catch (e) { try { xw.location.href = d.url; } catch (e2) {} } xTell(true); return; }   // 이미 열림 — 그 창에서 새 교재로 · 🖥️ 같은 출처면 go(아래 MH — 창 문서 그대로라 전체 화면 유지 · 2026-12-02) · 다른 출처는 읽기가 던진다 = 종전
       xOwner = a;
       var plain = 'width=1280,height=800';
       if (!canMon() || !scr.isExtended || typeof global.getScreenDetails !== 'function') return xOpen(d.url, plain);
@@ -1863,6 +1863,98 @@
       var o = e && e.data; if (!o || o.k !== 'xb' || !o.m || typeof o.m !== 'object') return;
       xbFr.forEach(function (x) { try { x.win.postMessage({ onf: 'xbIn', m: o.m }, x.origin); } catch (er) {} });
     });
+    /* 🖥️ 모니터 창 갈아타기 = 이 문서 그대로 · 겹 액자만 바꾼다(2026-12-02 Peter 「확장 창을 열고 다른 걸로 옮기거나(리콜링 카드 → 수업 자료) 다른 학생 창으로 옮기면
+       화면이 왼쪽 위에 작게 — 처음처럼 정가운데 크게」).
+       원인(실기기 clog hwvp 12-02 18:16·18:50·18:52): go 때마다 맨 위 문서를 location.replace 했다 → 새 문서는 늘 「창 1366×892 · 전체 화면 0」(아이패드 창 크기)으로 섰고
+       사람이 덮개를 누른 뒤에야 「3008×1560 · 전체 화면 1」. 브라우저는 문서가 바뀌면 전체 화면을 끄고, 다시 켜는 건 사람 손길만 된다(처음 열 때 「크게」도 그 한 번 누름이었다).
+       → 갈아탈 땐 이 문서(전체 화면 그대로)를 두고 화면을 꽉 채운 겹 액자에 새 화면을 연다:
+         교재·⭐ 내 문장(리콜링 카드) = 정적 판 먼저(outOpen) · 안 서면 같은 액자에 구글 판(openExec) — 첫 판(index.html mount)과 같은 앱 주소(ext=1).
+         수업 자료 확장(mode=hwext) = 정적 /hwext/(입장권 노크 auth-please 는 여기서 답 — 이 출처 저장소 onf_tch · 프린트 판 printTk 와 같은 값) ·
+           그 판이 「교재 옆에」를 부르면(extBook·extBookPre) 교재 겹 액자로.
+         못 여는 때(입장권 없음 · 정적 확장 판이 안 섬·outFail · 모르는 꼴) = 종전대로 주소를 옮긴다(전체 화면은 풀린다 — 덮개 한 번 누름).
+       처음 판(#app)은 첫 갈아타기에 비운다(안 보이는 채 옛 학생을 따라가며 일하지 않게 · 선생님 껍데기 교재 칸 .onf-extbk 도 숨김).
+       겹 액자에 .onf-extbk 를 단다 — 선생님 껍데기 mode=hwext 의 보이는 칸 맞춤(hwx · TV 위 띠)이 같은 이름을 잡는다. ⛔ 말은 이 겹 액자 창·우리 판 출처만 받는다. */
+    var MH = { bk: null, hx: null, old: false };
+    function mhBox(z) {
+      var box = doc.createElement('div'), el = doc.createElement('iframe');
+      box.className = 'onf-extbk onf-monbox'; box.style.cssText = 'position:fixed;inset:0;z-index:' + z + ';background:var(--bg,#1d1712);visibility:hidden';
+      el.setAttribute('allow', 'fullscreen; autoplay *; clipboard-write; microphone');
+      el.style.cssText = 'display:block;width:100%;height:100%;border:0;background:transparent';
+      box.appendChild(el); (doc.body || doc.documentElement).appendChild(box);
+      return { box: box, el: el, src: '', h: null, by: '' };
+    }
+    function mhVis(b, on) { if (b) b.box.style.visibility = on ? '' : 'hidden'; }   // 숨김 = 자리는 잡고 안 보임(display:none 이면 판이 크기 0 으로 그려진다 — extBook 과 같다)
+    function mhOld() {
+      if (MH.old) return; MH.old = true;
+      var fr = doc.getElementById('app');
+      if (fr) { fr.style.visibility = 'hidden'; try { fr.contentWindow.location.replace('about:blank'); } catch (e) {} }
+      Array.prototype.forEach.call(doc.querySelectorAll('.onf-extbk:not(.onf-monbox)'), function (x) { x.style.display = 'none'; });
+    }
+    /** 교재·내 문장 확장 주소 → 앱 주소(index.html mount 의 첫 판과 같은 값만 · ext=1) · 모르는 꼴 = '' */
+    function mhBkSrc(url) {
+      try {
+        var u = new URL(String(url)), q = u.searchParams, ex = [], api = global.ONF && global.ONF.api;
+        var p = decodeURIComponent(u.pathname.replace(/^\/+|\/+$/g, '')).toLowerCase(), slug = /^[a-z0-9]+-s\d+-e\d+-[a-z0-9]+$/.test(p), md = q.get('mode');
+        if (!api || !api.EXEC || !/^(class|script)\.ownify\.co\.kr$/.test(u.hostname) || (md !== 'share' && md !== 'mine' && !slug) || !/^[A-Za-z0-9_-]{1,40}$/.test(q.get('t') || '')) return '';
+        ['t', 'fileId', 'sheetName', 'mode', 'back', 'ttok', 'tas', 'osg', 'tsg', 'line', 'view'].forEach(function (k) { if (q.get(k)) ex.push(k + '=' + encodeURIComponent(q.get(k))); });
+        if (!q.get('fileId') && slug) ex.push('slug=' + encodeURIComponent(p));
+        return api.EXEC + '?' + ex.concat('ext=1').join('&');
+      } catch (e) { return ''; }
+    }
+    function mhBook(src, by, show) {
+      var b = MH.bk || (MH.bk = mhBox(62));
+      b.by = by; mhVis(b, show);
+      if (b.src === src) return;
+      b.src = src; if (b.h) try { b.h.stop(); } catch (e) {}
+      b.h = outOpen(b.el, src, null, '', function () { if (b.src === src) b.h = openExec(b.el, src, null, null); });
+    }
+    /** 수업 자료 확장 주소 → 정적 /hwext/ 를 겹 액자에 · fail(까닭) = 못 섰다(부른 쪽이 주소를 옮긴다) · false = 이 꼴·이 기기는 못 연다 */
+    function mhHw(url, fail) {
+      var u, q, t, s;
+      try { u = new URL(String(url)); q = u.searchParams; t = q.get('t') || ''; s = q.get('s') || ''; } catch (e) { return false; }
+      if (!/^\/teacher\/?$/.test(u.pathname) || q.get('mode') !== 'hwext' || !/^[A-Za-z0-9_-]{1,40}$/.test(t) || !/^h[0-9a-f]{20}$/.test(s) || !printTk()) return false;
+      var b = MH.hx || (MH.hx = mhBox(61)), src = outUrl('hwext') + '?t=' + encodeURIComponent(t) + '&s=' + encodeURIComponent(s);
+      mhVis(b, true); if (MH.bk) { mhVis(MH.bk, false); MH.bk.by = ''; }
+      if (b.src === src && !b.dead) return true;
+      if (b.h) b.h();
+      b.src = src; b.dead = false; b.hi = false; b.drawn = false; b.fail = fail;
+      b.h = helloWait(b.el, OUT_MS, function () { mhHwFail(b, 'hello'); });
+      b.tm = 0;
+      try { if (b.el.isConnected && b.el.contentWindow) b.el.contentWindow.location.replace(src); else b.el.src = src; } catch (e) { b.el.src = src; }   // 📱 replace — openExec 끝 주석(WebKit 기록 칸)
+      return true;
+    }
+    function mhHwFail(b, why) { if (b.dead || b.drawn) return; b.dead = true; clearTimeout(b.tm); if (b.h) b.h(); monLog('monhost hw-' + why); if (b.fail) b.fail(why); }
+    function mhIn(w, el) { var t = el && el.contentWindow; for (var i = 0; i < 8 && w && t; i++) { if (w === t) return true; try { w = w.parent !== w ? w.parent : null; } catch (e) { return false; } } return false; }
+    function mhMsg(ev) {
+      var d = ev && ev.data, b = MH.hx, w = b && b.el.contentWindow;
+      if (d && d.onf === 'themeAsk' && isAppOrigin(ev.origin) && [MH.hx, MH.bk].some(function (x) { return x && mhIn(ev.source, x.el); })) {   // 🌙 겹 액자 판도 이 창 색(확장 창 색 = 내 화면 따라 · 처음 판과 같다)
+        try { ev.source.postMessage({ onf: 'theme', v: doc.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light' }, ev.origin); } catch (e) {}
+        return;
+      }
+      if (!d || typeof d !== 'object' || !w || ev.source !== w || !isAppOrigin(ev.origin) || b.dead) return;
+      if (d.onf === 'outHello') { b.hi = true; if (b.h) b.h(); clearTimeout(b.tm); b.tm = setTimeout(function () { mhHwFail(b, 'paint'); }, 12000); return; }   // 첫 보기 답까지(Worker 4초 + 다리 8초 — 선생님 껍데기 TOUT_EXT 와 같은 몫)
+      if (d.onf === 'outDrawn') { b.drawn = true; clearTimeout(b.tm); return; }
+      if (d.onf === 'outFail') { mhHwFail(b, 'fail'); return; }
+      if (d.onf === 'auth-please') {   // 🔐 입장권 — 그 창·그 출처로만('*' 금지) · 거절됐으면(stale) 여기선 새로 못 받는다 = 선생님 껍데기로 옮긴다(로그인 길)
+        var tk = printTk();
+        if (!tk || d.stale) { b.drawn = false; mhHwFail(b, tk ? 'stale' : 'notch'); return; }
+        try { w.postMessage({ onf: 'auth', token: tk, hist: 0 }, ev.origin); } catch (e) {}
+        return;
+      }
+      if (d.onf === 'extBook' || d.onf === 'extBookPre') {   // 📖 「교재 옆에」 — 겹 교재 칸(이 판이 연 것만 이 판이 숨긴다 · go 로 연 교재 위엔 손 안 댄다)
+        if (MH.bk && MH.bk.by === 'go') return;
+        var src = typeof d.href === 'string' && d.href ? mhBkSrc(d.href) : '';
+        if (src) mhBook(src, 'hx', d.onf === 'extBook'); else if (d.onf === 'extBook' && MH.bk && MH.bk.by === 'hx') mhVis(MH.bk, false);
+      }
+    }
+    /** go 를 이 문서 안에서 — true = 겹 액자에 열었다 · false = 못 연다(부른 쪽이 주소를 옮긴다) */
+    function mhGo(url, away) {
+      if (!global.ONF || typeof outOpen !== 'function') return false;
+      if (mhHw(url, away)) { mhOld(); return true; }
+      var src = mhBkSrc(url); if (!src) return false;
+      mhBook(src, 'go', true); mhOld(); return true;
+    }
+    if (monIs) global.addEventListener('message', mhMsg);
     if (MCH && monIs) {
       var myKey = monKey(global.location.href), cov = null, covT = 0;
       var beat = function () { monPost(cov ? { k: 'beat', key: myKey, cov: 1 } : { k: 'beat', key: myKey }); };   // cov = 로고에 덮여 있다 — 이 화면 판이 앞에 보이면 걷어 간다(갇힘 되살리기 · 2026-11-25)
@@ -1870,7 +1962,12 @@
       MCH.onmessage = function (e) {
         var o = e && e.data; if (!o || typeof o !== 'object') return;
         if (o.k === 'who') { beat(); return; }
-        if (o.k === 'go' && extOk(o.url)) { uncover(); if (monKey(o.url) === myKey) beat(); else try { global.location.replace(String(o.url)); } catch (x) {} return; }
+        if (o.k === 'go' && extOk(o.url)) {
+          uncover(); if (monKey(o.url) === myKey) { beat(); return; }
+          var to = String(o.url), move = function () { try { global.location.replace(to); } catch (x) {} };
+          if (mhGo(to, function () { if (myKey === monKey(to)) move(); })) { myKey = monKey(to); beat(); } else move();   // 🖥️ 위 MH — 전체 화면 그대로 · 못 서면 그때 옮김(그 사이 또 갈아탔으면 안 옮김)
+          return;
+        }
         if (o.k === 'idle' && o.key === myKey && !cov && !covT) { var why = String(o.why || '?').slice(0, 12); covT = setTimeout(function () {
           covT = 0; cov = doc.createElement('div'); cov.id = 'onfMonIdle';
           cov.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#1d1916;display:flex;align-items:center;justify-content:center;pointer-events:none';
