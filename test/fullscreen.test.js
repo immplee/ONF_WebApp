@@ -249,7 +249,12 @@ t('🖥️ 모니터 창 갈아타기 = 문서 그대로 · 겹 액자(2026-12-0
   assert.deepStrictEqual(p.rep, [], '⛔ 수업 자료로 갈아탈 때 문서를 옮겼다(전체 화면이 풀린다)');
   const hx = boxes[0] && boxes[0].kids[0];
   assert.ok(hx && /^https:\/\/app\.ownify\.co\.kr\/hwext\/\?t=T2&s=h0123456789abcdef0123$/.test((hx.loads || [])[0]), '⛔ 겹 액자에 정적 확장 판을 안 열었다 ' + JSON.stringify(hx && hx.loads));
-  assert.deepStrictEqual(old.replaced, ['about:blank'], '⛔ 처음 판을 안 비웠다(안 보이는 채 옛 학생을 따라간다)');
+  assert.strictEqual(old.style.visibility, 'hidden', '⛔ 처음 판을 안 숨겼다');
+  assert.deepStrictEqual(old.replaced, [], '⛔ 처음 판을 바로 비웠다(그리기 전이면 첫 판 감시가 빈 문서를 「안 떴다」로 — 물러남 기억·구글 판 다시 · test/repro/mon-early.mjs)');
+  const blank = p.TO.filter((x) => x[1] === 90000);
+  assert.strictEqual(blank.length, 1, '⛔ 처음 판 비우기 유예 시계가 없다(첫 판 감시 최장 ≈62초보다 길게)');
+  blank[0][0]();
+  assert.deepStrictEqual(old.replaced, ['about:blank'], '⛔ 유예 뒤에도 처음 판을 안 비웠다(안 보이는 채 옛 학생을 따라간다)');
   assert.deepStrictEqual(hist, [[{ k: 1 }, '/teacher/?mode=hwext&t=T2&s=h0123456789abcdef0123&ext=1']], '⛔ 주소를 지금 화면으로 안 바꿨다(새로고침·탭 되살림이 옛 화면으로 선다)');
   p.m.send({ onf: 'auth-please' }, p.m.frame(p.m.g), OUT);
   assert.ok(!hx.contentWindow.got.length, '⛔ 겹 액자가 아닌 창에 입장권을 줬다');

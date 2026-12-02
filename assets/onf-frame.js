@@ -1874,6 +1874,7 @@
          못 여는 때(입장권 없음 · 정적 확장 판이 안 섬·outFail · 모르는 꼴) = 종전대로 주소를 옮긴다(전체 화면은 풀린다 — 덮개 한 번 누름).
        처음 판(#app)은 첫 갈아타기에 비운다(안 보이는 채 옛 학생을 따라가며 일하지 않게 · 선생님 껍데기 교재 칸 .onf-extbk 도 숨김).
        겹 액자에 .onf-extbk 를 단다 — 선생님 껍데기 mode=hwext 의 보이는 칸 맞춤(hwx · TV 위 띠)이 같은 이름을 잡는다. ⛔ 말은 이 겹 액자 창·우리 판 출처만 받는다. */
+    var MH_BLANK_MS = 90000;   // 처음 판 비우기 유예(아래 mhOld)
     var MH = { bk: null, hx: null, old: false, side: '' };   // side = 수업 자료 판이 마지막으로 보이게 한 옆 교재('' = 숨김) — go 로 다른 화면에 갔다 돌아와도 그대로(그 판은 다시 안 읽어 extBook 을 다시 안 보낸다)
     function mhBox(z) {
       var box = doc.createElement('div'), el = doc.createElement('iframe');
@@ -1887,7 +1888,11 @@
     function mhOld() {
       if (MH.old) return; MH.old = true;
       var fr = doc.getElementById('app');
-      if (fr) { fr.style.visibility = 'hidden'; try { fr.contentWindow.location.replace('about:blank'); } catch (e) {} }
+      /* ⏳ 비우기는 첫 판 감시 시계가 다 끝난 뒤(2026-12-03 Peter 「고치지 않은 한계 고쳐줘」) — 그리기 전에 바로 비우면 첫 판 감시(onf-frame.js helloWait·openExec ·
+         선생님 껍데기 tOutOpen back·watch)가 빈 문서를 「안 떴다」로 판정했다: 학생 껍데기 = 물러남 기억(onfOutFail — 그 뒤 이 기기 정적 판이 구글 길로) + 숨긴 액자에 구글 판 두 번 ·
+         선생님 껍데기 = 「지금 길로」(로그인 문) — test/repro/mon-early.mjs. 숨김은 바로(보이지 않게) · 그 사이 판은 제 판정을 제대로 마친다(그린다 · 진짜 실패면 진짜 물러남).
+         ponytail: 고정 유예 — 감시 시계 최장(구글 없는 기기 ×3: hello 9초 + 더 기다림 7.5초 + 첫 보기 45초 ≈ 62초)보다 길게. 시계를 늘리면 이것도 같이. */
+      if (fr) { fr.style.visibility = 'hidden'; setTimeout(function () { try { fr.contentWindow.location.replace('about:blank'); } catch (e) {} }, MH_BLANK_MS); }
       Array.prototype.forEach.call(doc.querySelectorAll('.onf-extbk:not(.onf-monbox)'), function (x) { x.style.display = 'none'; });
     }
     /** 교재·내 문장 확장 주소 → 앱 주소(index.html mount 의 첫 판과 같은 값만 · ext=1) · 모르는 꼴 = '' · embed = 「교재 옆에」 칸(선생님 껍데기 teacherBookSrc 와 같은 embed=1) */

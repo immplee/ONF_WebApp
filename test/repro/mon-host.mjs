@@ -45,8 +45,8 @@ try {
       const vis = [...document.querySelectorAll('.onf-monbox')].filter((b) => b.style.visibility !== 'hidden').sort((a, c) => +c.style.zIndex - +a.style.zIndex)[0];
       document.querySelectorAll('.onf-monbox iframe').forEach((f) => { f.toggleAttribute('data-v', !!vis && vis.contains(f)); });
       const r = vis ? vis.getBoundingClientRect() : null;
-      let old = null; try { old = document.getElementById('app').contentWindow.location.href; } catch (e) { old = 'x'; }
-      return { keep: window.__keep || 0, url: location.href, fs: !!(document.fullscreenElement || document.webkitFullscreenElement), box: r ? [r.left, r.top, r.width - innerWidth, r.height - innerHeight] : null, nm: !!vis, old, win: [innerWidth, innerHeight] };
+      let old = null; try { old = document.getElementById('app').contentWindow.location.href; } catch (e) { old = 'x'; } const oldHidden = document.getElementById('app').style.visibility === 'hidden';
+      return { keep: window.__keep || 0, url: location.href, fs: !!(document.fullscreenElement || document.webkitFullscreenElement), box: r ? [r.left, r.top, r.width - innerWidth, r.height - innerHeight] : null, nm: !!vis, old, oldHidden, win: [innerWidth, innerHeight] };
     });
     const h = o.nm ? await x.$('.onf-monbox iframe[data-v]') : null, f = h ? await h.contentFrame() : null;
     o.inner = f ? await f.evaluate(() => ({ txt: document.getElementById('t').textContent, wh: [innerWidth, innerHeight] })).catch(() => null) : null;
@@ -56,8 +56,8 @@ try {
   const fill = (s) => s.box && s.box.every((v) => Math.abs(v) <= 0.5) && s.inner && s.inner.wh[0] === s.win[0] && s.inner.wh[1] === s.win[1];
   const HW1 = 'https://class.ownify.co.kr/teacher/?mode=hwext&t=STU1&s=h0123456789abcdef0123&ext=1';
   let s = await go(HW1);
-  say('① 카드 → 수업 자료(hwext) = 문서 그대로 · 전체 화면 그대로 · 정적 /hwext/ 겹 액자가 창을 꽉 · 입장권 답 · 처음 판 비움', s,
-    s.keep === t0 && s.fs === fs0 && fill(s) && /^hwext \?t=STU1&s=h0123456789abcdef0123 tk=tch\./.test(s.inner.txt) && s.old === 'about:blank');
+  say('① 카드 → 수업 자료(hwext) = 문서 그대로 · 전체 화면 그대로 · 정적 /hwext/ 겹 액자가 창을 꽉 · 입장권 답 · 처음 판 숨김', s,
+    s.keep === t0 && s.fs === fs0 && fill(s) && /^hwext \?t=STU1&s=h0123456789abcdef0123 tk=tch\./.test(s.inner.txt) && s.oldHidden);
   const HW2 = HW1.replace('STU1', 'STU2');
   s = await go(HW2);
   say('② 다른 학생 수업 자료 = 같은 겹 액자에 그 학생 · 문서·전체 화면 그대로', s, s.keep === t0 && s.fs === fs0 && fill(s) && /^hwext \?t=STU2/.test(s.inner.txt));
