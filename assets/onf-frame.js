@@ -1874,7 +1874,7 @@
          못 여는 때(입장권 없음 · 정적 확장 판이 안 섬·outFail · 모르는 꼴) = 종전대로 주소를 옮긴다(전체 화면은 풀린다 — 덮개 한 번 누름).
        처음 판(#app)은 첫 갈아타기에 비운다(안 보이는 채 옛 학생을 따라가며 일하지 않게 · 선생님 껍데기 교재 칸 .onf-extbk 도 숨김).
        겹 액자에 .onf-extbk 를 단다 — 선생님 껍데기 mode=hwext 의 보이는 칸 맞춤(hwx · TV 위 띠)이 같은 이름을 잡는다. ⛔ 말은 이 겹 액자 창·우리 판 출처만 받는다. */
-    var MH = { bk: null, hx: null, old: false };
+    var MH = { bk: null, hx: null, old: false, side: '' };   // side = 수업 자료 판이 마지막으로 보이게 한 옆 교재('' = 숨김) — go 로 다른 화면에 갔다 돌아와도 그대로(그 판은 다시 안 읽어 extBook 을 다시 안 보낸다)
     function mhBox(z) {
       var box = doc.createElement('div'), el = doc.createElement('iframe');
       box.className = 'onf-extbk onf-monbox'; box.style.cssText = 'position:fixed;inset:0;z-index:' + z + ';background:var(--bg,#1d1712);visibility:hidden';
@@ -1890,23 +1890,30 @@
       if (fr) { fr.style.visibility = 'hidden'; try { fr.contentWindow.location.replace('about:blank'); } catch (e) {} }
       Array.prototype.forEach.call(doc.querySelectorAll('.onf-extbk:not(.onf-monbox)'), function (x) { x.style.display = 'none'; });
     }
-    /** 교재·내 문장 확장 주소 → 앱 주소(index.html mount 의 첫 판과 같은 값만 · ext=1) · 모르는 꼴 = '' */
-    function mhBkSrc(url) {
+    /** 교재·내 문장 확장 주소 → 앱 주소(index.html mount 의 첫 판과 같은 값만 · ext=1) · 모르는 꼴 = '' · embed = 「교재 옆에」 칸(선생님 껍데기 teacherBookSrc 와 같은 embed=1) */
+    function mhBkSrc(url, embed) {
       try {
         var u = new URL(String(url)), q = u.searchParams, ex = [], api = global.ONF && global.ONF.api;
         var p = decodeURIComponent(u.pathname.replace(/^\/+|\/+$/g, '')).toLowerCase(), slug = /^[a-z0-9]+-s\d+-e\d+-[a-z0-9]+$/.test(p), md = q.get('mode');
         if (!api || !api.EXEC || !/^(class|script)\.ownify\.co\.kr$/.test(u.hostname) || (md !== 'share' && md !== 'mine' && !slug) || !/^[A-Za-z0-9_-]{1,40}$/.test(q.get('t') || '')) return '';
         ['t', 'fileId', 'sheetName', 'mode', 'back', 'ttok', 'tas', 'osg', 'tsg', 'line', 'view'].forEach(function (k) { if (q.get(k)) ex.push(k + '=' + encodeURIComponent(q.get(k))); });
         if (!q.get('fileId') && slug) ex.push('slug=' + encodeURIComponent(p));
-        return api.EXEC + '?' + ex.concat('ext=1').join('&');
+        return api.EXEC + '?' + ex.concat(embed ? ['embed=1', 'ext=1'] : ['ext=1']).join('&');
       } catch (e) { return ''; }
+    }
+    /* 정적 판은 첫 판(index.html mount)이 정적으로 열던 것만(구멍 점검 2026-12-02) — ⭐ 내 문장(학생 · 선생님은 이름 서명 tsg 가 실린 것 · mount outOk mineTchOk)뿐.
+       교재(선생님 보기 ttok)는 첫 판도 늘 지금 길(whoAsk 가 ttok 을 거른다)이었고 선생님 껍데기 「교재 옆에」(extBook)도 지금 길 — 같게 둔다.
+       이 기기 out=0 · 물러남 기억(fallBlocked)이면 지금 길(안 그러면 갈아탈 때마다 정적 판 hello 시한만큼 빈 화면). */
+    function mhStatic(src) {
+      var o = ''; try { o = global.localStorage.getItem('onfOut') || ''; } catch (e) {}
+      return /[?&]mode=mine(&|$)/.test(src) && (!/[?&]ttok=/.test(src) || /[?&]tsg=[A-Za-z0-9_%-]{43,}(&|$)/.test(src)) && o !== '0' && !fallBlocked('book');
     }
     function mhBook(src, by, show) {
       var b = MH.bk || (MH.bk = mhBox(62));
       b.by = by; mhVis(b, show);
       if (b.src === src) return;
       b.src = src; if (b.h) try { b.h.stop(); } catch (e) {}
-      b.h = outOpen(b.el, src, null, '', function () { if (b.src === src) b.h = openExec(b.el, src, null, null); });
+      b.h = mhStatic(src) ? outOpen(b.el, src, null, '', function () { if (b.src === src) b.h = openExec(b.el, src, null, null); }) : openExec(b.el, src, null, null);
     }
     /** 수업 자료 확장 주소 → 정적 /hwext/ 를 겹 액자에 · fail(까닭) = 못 섰다(부른 쪽이 주소를 옮긴다) · false = 이 꼴·이 기기는 못 연다 */
     function mhHw(url, fail) {
@@ -1914,8 +1921,9 @@
       try { u = new URL(String(url)); q = u.searchParams; t = q.get('t') || ''; s = q.get('s') || ''; } catch (e) { return false; }
       if (!/^\/teacher\/?$/.test(u.pathname) || q.get('mode') !== 'hwext' || !/^[A-Za-z0-9_-]{1,40}$/.test(t) || !/^h[0-9a-f]{20}$/.test(s) || !printTk()) return false;
       var b = MH.hx || (MH.hx = mhBox(61)), src = outUrl('hwext') + '?t=' + encodeURIComponent(t) + '&s=' + encodeURIComponent(s);
-      mhVis(b, true); if (MH.bk) { mhVis(MH.bk, false); MH.bk.by = ''; }
-      if (b.src === src && !b.dead) return true;
+      mhVis(b, true);
+      if (b.src === src && !b.dead) { if (MH.side) mhBook(MH.side, 'hx', true); else if (MH.bk) { mhVis(MH.bk, false); MH.bk.by = ''; } return true; }   // 같은 판으로 돌아옴 — 옆 교재도 떠날 때 그대로
+      MH.side = ''; if (MH.bk) { mhVis(MH.bk, false); MH.bk.by = ''; }
       if (b.h) b.h();
       b.src = src; b.dead = false; b.hi = false; b.drawn = false; b.fail = fail;
       b.h = helloWait(b.el, OUT_MS, function () { mhHwFail(b, 'hello'); });
@@ -1941,10 +1949,14 @@
         try { w.postMessage({ onf: 'auth', token: tk, hist: 0 }, ev.origin); } catch (e) {}
         return;
       }
-      if (d.onf === 'extBook' || d.onf === 'extBookPre') {   // 📖 「교재 옆에」 — 겹 교재 칸(이 판이 연 것만 이 판이 숨긴다 · go 로 연 교재 위엔 손 안 댄다)
-        if (MH.bk && MH.bk.by === 'go') return;
-        var src = typeof d.href === 'string' && d.href ? mhBkSrc(d.href) : '';
-        if (src) mhBook(src, 'hx', d.onf === 'extBook'); else if (d.onf === 'extBook' && MH.bk && MH.bk.by === 'hx') mhVis(MH.bk, false);
+      if (d.onf === 'extBook' || d.onf === 'extBookPre') {   // 📖 「교재 옆에」 — 겹 교재 칸 · ⚠️ 쌍둥이: 선생님 껍데기 extBook(빈 주소 = 숨김 · 모르는 꼴 = 그대로 · 보이는 칸은 미리 띄우기가 안 건드린다)
+        var pre = d.onf === 'extBookPre', href = typeof d.href === 'string' ? d.href : '', src = href ? mhBkSrc(href, true) : '';
+        if (!src && (href || pre)) return;
+        if (!pre) MH.side = src;
+        if (MH.bk && MH.bk.by === 'go') return;   // go 로 연 교재 위엔 손 안 댄다(기억만 — 수업 자료로 돌아오면 mhHw 가 편다)
+        if (!src) { if (MH.bk && MH.bk.by === 'hx') mhVis(MH.bk, false); return; }
+        if (pre && MH.bk && MH.bk.by === 'hx' && MH.bk.box.style.visibility !== 'hidden') return;
+        mhBook(src, 'hx', !pre);
       }
     }
     /** go 를 이 문서 안에서 — true = 겹 액자에 열었다 · false = 못 연다(부른 쪽이 주소를 옮긴다) */
@@ -1965,7 +1977,10 @@
         if (o.k === 'go' && extOk(o.url)) {
           uncover(); if (monKey(o.url) === myKey) { beat(); return; }
           var to = String(o.url), move = function () { try { global.location.replace(to); } catch (x) {} };
-          if (mhGo(to, function () { if (myKey === monKey(to)) move(); })) { myKey = monKey(to); beat(); } else move();   // 🖥️ 위 MH — 전체 화면 그대로 · 못 서면 그때 옮김(그 사이 또 갈아탔으면 안 옮김)
+          if (mhGo(to, function () { if (myKey === monKey(to)) move(); })) {
+            myKey = monKey(to); beat();
+            try { var nu = new URL(to); global.history.replaceState(global.history.state, '', nu.pathname + nu.search + nu.hash); } catch (x) {}   // 🔄 새로고침·탭 되살림(아이패드가 숨은 탭을 내렸다 다시 읽음)도 지금 화면으로 — 종전엔 옛 화면(다른 학생일 수도)으로 섰다 · 경로만(script 주소는 class 로 넘어온다 — vercel.json)
+          } else move();   // 🖥️ 위 MH — 전체 화면 그대로 · 못 서면 그때 옮김(그 사이 또 갈아탔으면 안 옮김)
           return;
         }
         if (o.k === 'idle' && o.key === myKey && !cov && !covT) { var why = String(o.why || '?').slice(0, 12); covT = setTimeout(function () {
