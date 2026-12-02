@@ -529,6 +529,8 @@ function helloAt(el, ms, fire) {
   if (window.ONF && ONF.frame && typeof ONF.frame.helloWait === 'function') return ONF.frame.helloWait(el, ms, fire);
   var t = setTimeout(fire, ms); return function () { clearTimeout(t); };
 }
+/** ⏳ hello 시계의 kind → 물러남 까닭(onf-frame.js helloWhy · 'dead' = 문서는 섰는데 첫 말 없음 → 'hello-dead' = 전 판으로) · 옛 onf-frame.js 면 종전 'hello' */
+function helloWhyOf(k) { return window.ONF && ONF.frame && typeof ONF.frame.helloWhy === 'function' ? ONF.frame.helloWhy(k) : 'hello'; }
 function outSlow(why) { return gNone() && /^(hello|paint|fail-time|fail-net)$/.test(String(why)); }
 function tOutLive() { return tOut && !tOut.gone ? tOut.org : ''; }   // 살아 있는 정적 먼저의 판 출처 · 없으면 ''
 /** 미리 받은 사본(머리 tPre) 약속 — 한 번만 · 같은 입장권일 때만 · 없으면 null. 꺼낸 뒤 잡고 있지 않는다(학생 열쇠가 든 답) */
@@ -607,7 +609,7 @@ function tOutOpen(fallback, LD) {
     if (d.onf === 'homeDrawn' && !me.drawn) { me.drawn = true; clearTimeout(tm); ONF.frame.fallOk(key); if (LD) LD.ok(); }
   }
   window.addEventListener('message', onMsg);
-  hw = helloAt(frame, outWait(TOUT_HELLO_MS), function () { if (!hi) back('hello'); });   // ⏳ hello 시계(onf-frame.js helloWait — 문서가 오는 중·숨김·오프라인이면 더 기다린다 · 30일 fallback:thome:hello 14)
+  hw = helloAt(frame, outWait(TOUT_HELLO_MS), function (k) { if (!hi) back(helloWhyOf(k)); });   // ⏳ hello 시계(onf-frame.js helloWait — 문서가 오는 중·숨김·오프라인이면 더 기다린다 · 30일 fallback:thome:hello 14)
   try { frame.contentWindow.location.replace(url); } catch (e) { frame.src = url; }   // 📱 replace — 지금 길과 같은 까닭(WebKit 기록 칸)
 }
 
@@ -1430,7 +1432,7 @@ function hwSrc(t, l, warm) {
   return EXEC + '?mode=hwbook&' + q;
 }
 /** 붙인 뒤 시계 — 머리 outHello 가 안 오면 구글 판 */
-function hwOutArm() { var me = hwOut; if (me) me.hw = helloAt(hwFr, outWait(HWOUT_HELLO_MS), function () { if (!me.hi && !me.ok) hwOutBack(me, 'hello'); }); }   // ⏳ hello 시계(onf-frame.js helloWait — 문서가 오는 중·숨김·오프라인이면 더 기다린다)
+function hwOutArm() { var me = hwOut; if (me) me.hw = helloAt(hwFr, outWait(HWOUT_HELLO_MS), function (k) { if (!me.hi && !me.ok) hwOutBack(me, helloWhyOf(k)); }); }   // ⏳ hello 시계(onf-frame.js helloWait — 문서가 오는 중·숨김·오프라인이면 더 기다린다)
 /** 머리가 섰다 — 노크(auth-please)까지 시계 하나 더(큰 판 · 느린 기기) */
 function hwOutHello(me) { if (!me || me !== hwOut || me.hi || me.ok) return; me.hi = true; clearTimeout(me.tm); if (me.hw) me.hw(); me.tm = setTimeout(function () { hwOutBack(me, 'paint'); }, outWait(HWOUT_KNOCK_MS)); }
 /** 정적 판을 버리고 같은 액자에 구글 판 — 같은 t·l·warm · 노크 자물쇠(hwWin)를 비워 구글 판 노크를 받는다 */

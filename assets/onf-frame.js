@@ -287,7 +287,7 @@
   /* 🧯 그리기 전 스크립트 오류(fail-error) = 느림 갈래(Peter 2026-11-16 「?out=1 없이 기존 주소로 자동으로」) — 판 코드 오류는 다음 배포로 고쳐지는 것인데
        종전 hard(하루)라 한 번 나면 그 기기가 고친 뒤에도 하루 동안 구글 판이었다(11-16 학생 홈 피드백 이름 ReferenceError → 「피드백을 못 읽었어요」 · Ownify #849 로 고침).
        1번째 이번만 · 2번째 10분 · 3번째 1시간 · 4번째부터 하루(안 고쳐진 오류는 그대로 하루로 간다). 그린 뒤 오류(late-error)는 종전 그대로 hard. */
-  var FALL_SLOW = ['hello', 'paint', 'fail-time', 'fail-net', 'fail-error'], FALL_SKIP = ['fail-mismatch', 'late-notice', 'late-stale', 'nodata'];
+  var FALL_SLOW = ['hello', 'hello-dead', 'paint', 'fail-time', 'fail-net', 'fail-error'], FALL_SKIP = ['fail-mismatch', 'late-notice', 'late-stale', 'nodata'];
   /* 🔭 누구 화면인가(2026-11-05 2차 검수 「물러남 줄에 누구·왜가 없다」) — fallback:*·sh:* 줄에 b = SHA-256 앞 8 hex · f = 'S'(학생)|'T'(선생님).
      학생 = mount 의 토큰 → 구글 _onfInkHash8(tok) · 홈 판 homeMismatch 줄의 b 와 같은 값 · 선생님 = 입장권(onf_tch)의 주소 소문자 → 구글 _onfTHomeH 'T:' 뒤 16 hex 의 앞 8.
      ⛔ 토큰·주소·이름은 안 싣는다 · 못 재면(옛 브라우저·저장소 막힘·입장권 없음) '' · 줄은 해시를 기다렸다 나간다(껍데기 문서는 안 떠나니 sendBeacon 이 늦어도 간다). */
@@ -453,7 +453,7 @@
     var k = FALL_KEY[pan], f = { at: 0, n: 0 }, ms = -1;
     why = String(why || 'x').replace(/[^a-z-]/g, '').slice(0, 20) || 'x';
     try { f = fallGet(k); } catch (e) {}
-    if (FALL_SKIP.indexOf(why) < 0) {
+    if (FALL_SKIP.indexOf(why) < 0 && why.indexOf('nodata') !== 0) {   // nodata-<까닭>(2026-12-03 · 아래 mainHome) 도 skip — 데이터 상태라 정적 판 탓이 아니다
       f.n += 1;
       ms = (FALL_SLOW.indexOf(why) >= 0 || (FALL_SLOW_PAN[pan] || []).indexOf(why) >= 0) ? FALL_STEP[Math.min(f.n, FALL_STEP.length) - 1] : why === 'fail-api' ? FALL_API : FALL_DAY;
       try { global.localStorage.setItem(k, (ms ? Date.now() + ms : 0) + ',' + f.n); } catch (e) {}   // 0 = 막지 않음(셈만)
@@ -474,7 +474,7 @@
      · 전 판도 못 서면 종전 구글(마지막 그물 — 2단계 D 전까지) · clog 줄: prev:<판>:<까닭>(전 판 열림) · prev:<판>:dead:<까닭>(전 판도 실패 → 구글).
        두 줄은 맥 alive-watch 가 몇 분 안에 #오류_알림 카드 + 고칠 할 일로 올린다(ONF_SlackBot tools/alive-watch.js). */
   var OUT_ORIGIN = 'https://app.ownify.co.kr', PREV_KEY = 'onfOutPrev', PREV_MS = 3600000, prevV = '';
-  var PREV_WHY = ['fail-boot', 'fail-error', 'fail-api', 'fail-copy', 'fail-x'];
+  var PREV_WHY = ['fail-boot', 'fail-error', 'fail-api', 'fail-copy', 'fail-x', 'hello-dead'];   // hello-dead = 문서는 섰는데 첫 말이 없다 = 판 고장(아래 helloWait · 2026-12-03 구글 비우기 D 준비) · ⚠️ 쌍둥이: ONF_SlackBot tools/prev-watch.js CODE_WHY
   function prevOn() { try { return Date.now() < Number(global.localStorage.getItem(PREV_KEY) || 0); } catch (e) { return false; } }
   function outUrl(page) { return OUT_ORIGIN + (prevOn() ? '/prev/' : '/') + page + '/'; }
   function prevGo(pan, why) {   // true = 부른 쪽이 같은 액자에 전 판(outUrl)으로 다시 연다 · false = 종전대로(물러남 기억 + 구글)
@@ -494,20 +494,21 @@
      답 = stop() — hello 를 받았을 때·물러날 때 부른다(load 듣기도 걷는다). 쓰는 곳: openApp · 프린트 · 학생 홈(mainHome) · 선생님 홈(tOutOpen) · 선생님 과제 판(hwOutArm). */
   var HELLO_MORE_MS = 7500;   // 문서가 아직 오는 중이면 한 번 더 기다리는 몫(2.5초 시한이면 합쳐 10초 · 구글 판 8~13초보다 짧게)
   function helloWait(el, ms, fire) {
-    var loaded = true, more = false, dead = false, tm = 0;
-    function onLoad() { loaded = true; if (more && !dead) { clearTimeout(tm); tm = setTimeout(check, 300); } }   // 더 기다리는 중에 문서가 섰는데 hello 가 없다 = 깨진 판 — 곧 물러남
+    var loaded = true, heard = false, more = false, dead = false, tm = 0;
+    function onLoad() { loaded = true; heard = true; if (more && !dead) { clearTimeout(tm); tm = setTimeout(check, 300); } }   // 더 기다리는 중에 문서가 섰는데 hello 가 없다 = 깨진 판 — 곧 물러남
     try { if (el && typeof el.addEventListener === 'function' && typeof el.removeEventListener === 'function') { el.addEventListener('load', onLoad); loaded = false; } } catch (e) {}   // 듣고 걷을 수 있는 액자만(진짜 iframe) — 못 들으면 종전 시한
     function away() { try { return global.document.visibilityState === 'hidden' || global.navigator.onLine === false; } catch (e) { return false; } }
     function check() {
       if (dead) return;
       if (away()) { more = false; tm = setTimeout(check, ms); return; }   // 숨김·오프라인 동안은 안 센다 — 돌아온 뒤 처음부터
       if (!loaded && !more) { more = true; tm = setTimeout(check, HELLO_MORE_MS); return; }
-      stop(); fire();
+      stop(); fire(heard ? 'dead' : 'slow');   // 🔎 dead = 문서 load 를 들었는데 hello 가 없다(판 고장 — 판의 hello 는 문서 맨 앞 스크립트) · slow = 문서가 아직 오는 중이거나 load 를 못 듣는 액자(종전 'hello') — 부르는 쪽이 helloWhy 로 까닭을 짓는다
     }
     function stop() { if (dead) return; dead = true; clearTimeout(tm); try { el.removeEventListener('load', onLoad); } catch (e) {} }
     tm = setTimeout(check, ms);
     return stop;
   }
+  function helloWhy(k) { return k === 'dead' ? 'hello-dead' : 'hello'; }   // ⏳ helloWait 의 kind → 물러남 까닭(hello-dead 는 PREV_WHY — 전 판으로)
   function isAppOrigin(o) { o = String(o); return ONF_OUT_ORIGINS.indexOf(o) >= 0 || /^https:\/\/[^\/:]+\.googleusercontent\.com$/.test(o); }
   function openApp(el, url, src, cf, onFail, tok, hooks, ms) {   // hooks = 첫 판만(밖으로 2 · 로고 막 onf-load.js) — 첫 hello 에 ok · ms = hello 시한(없으면 OUT_MS · 차가운 기기 첫 판 = HOME_PAINT_MS_COLD)
     var org = new URL(url).origin, done = false, booted = false, hw = null;
@@ -523,7 +524,7 @@
       if (cf && typeof cf.then === 'function') cf.then(say, function () { say(null); }); else say(cf);   // 📖 cf 가 묻는 중(bookCfFor · /who)이면 답 뒤에 — 판은 outBoot 을 4초 기다린다(WHO_MS 800 안)
     }
     global.addEventListener('message', onMsg);
-    hw = helloWait(el, ms || OUT_MS, function () { if (!booted) bad('hello'); });   // ⏳ 위 hello 시계(문서가 아직 오는 중·숨김·오프라인이면 더 기다린다)
+    hw = helloWait(el, ms || OUT_MS, function (k) { if (!booted) bad(helloWhy(k)); });   // ⏳ 위 hello 시계(문서가 아직 오는 중·숨김·오프라인이면 더 기다린다)
     try { if (el.isConnected && el.contentWindow) el.contentWindow.location.replace(url); else el.src = url; } catch (e) { el.src = url; }   // 📱 replace — openExec 끝 주석(WebKit 기록 칸)
     return { stop: end, stuck: function () { return false; } };
   }
@@ -599,7 +600,7 @@
       }
     }
     global.addEventListener('message', onMsg);
-    hw = helloWait(el, OUT_MS, function () { back('hello'); });   // ⏳ 위 hello 시계
+    hw = helloWait(el, OUT_MS, function (k) { back(helloWhy(k)); });   // ⏳ 위 hello 시계
     try { if (el.isConnected && el.contentWindow) el.contentWindow.location.replace(url); else el.src = url; } catch (e) { el.src = url; }   // 📱 replace — openExec 끝 주석(WebKit 기록 칸)
     return true;
   }
@@ -621,17 +622,17 @@
   }
   var ONF_WHO = '/who';   // 길만 — 바탕은 wBase()
   var WHO_MS = 800;
-  function askPost(path, b, ms, pick, bad) {   // Worker 에 묻기 — 시한 안 답(pick 이 고른 값) · 아니면 null · bad(상태) = 2xx 아닌 답
+  function askPost(path, b, ms, pick, bad, miss) {   // miss(까닭) = 답 못 받음 — 'time'(시한) · 'net'(끊김) · 'http'(JSON 아닌 2xx 밖 답) — 아래 askHome 이 까닭을 기록·다시 묻기에 쓴다   // Worker 에 묻기 — 시한 안 답(pick 이 고른 값) · 아니면 null · bad(상태) = 2xx 아닌 답
     return new Promise(function (ok) {
-      var done = false, tm = setTimeout(function () { end(null); }, ms);
+      var done = false, tm = setTimeout(function () { if (!done && miss) miss('time'); end(null); }, ms);
       function end(x) { if (done) return; done = true; clearTimeout(tm); ok(x); }
       function go(base) {
         try {
           global.fetch(base + path, { method: 'POST', body: JSON.stringify(b) })
             .then(function (r) { if (r.ok) return r.json(); if (bad) bad(r.status); return r.json().then(function () { return null; }); })   // 2xx 아닌 답도 JSON 이면 읽는다(Worker 503 off) — 정적 404 HTML 은 여기서 던져 물러남으로
             .then(function (j) { end(j ? pick(j) : null); },
-              function () { if (base === ONF_W_EDGE && !done) { edgeFail(); go(ONF_W_FB); } else end(null); });
-        } catch (e) { end(null); }
+              function () { if (base === ONF_W_EDGE && !done) { edgeFail(); go(ONF_W_FB); } else { if (!done && miss) miss('net'); end(null); } });
+        } catch (e) { if (!done && miss) miss('net'); end(null); }
       }
       go(wBase());
     });
@@ -657,15 +658,20 @@
      HOMEGET_MS 1500(2026-10-28 Peter · 실측 /home/get 10회 중 3회 0.80~0.87초 — 첫 연결 0.18~0.2초 · 800 이면 열에 두셋 놓침) · HOME_PAINT_MS 2500 = 짐작(아이폰으로 고친다) · HOME_PAINT_MS_COLD 5000 = 안 쓴 기기(캐시가 비어 첫 그림이 느리다 · 2026-10-29 ③-3). ⚠️ onf-load.js 의 HOME_MS(15초 막 기다림)와 다른 이름. */
   var ONF_OUT_HOME_URL = 'https://app.ownify.co.kr/home/';
   var ONF_HOME_GET = '/home/get';
-  var HOMEGET_MS = 1500, HOME_PAINT_MS = 2500, HOME_PAINT_MS_COLD = 5000, OUT_HOME_ORG = ONF_OUT_HOME_URL.replace(/^(https:\/\/[^\/]+).*$/, '$1');   // 출처 — 모듈 맨 위라 URL 없이(옛 브라우저·검사 하네스)
+  var HOMEGET_MS = 1500, HOMEGET_RETRY_MS = 4000, HOME_PAINT_MS = 2500, HOME_PAINT_MS_COLD = 5000, OUT_HOME_ORG = ONF_OUT_HOME_URL.replace(/^(https:\/\/[^\/]+).*$/, '$1');   // 출처 — 모듈 맨 위라 URL 없이(옛 브라우저·검사 하네스)
   /* 스위치 꺼짐(`{ok:false,why:'off'}` · HOME_READ=0 롤백의 HTTP 503) = 그날 이 기기는 더 안 묻는다 — onfOutFailHome 을 적는다(homeQ 가 보고 /home/get·정적 홈 미리 받기 0 · ?out=1 이 지움).
      그 밖의 null(unknown·stale·ended·none·시한·끊김)은 종전 그대로(기록 없음). */
   function homeOff() { fallBack('home', 'off'); }   // 🔁 위 물러남 기억 — hard(하루)
-  function askHome(tok) {
-    return askPost(ONF_HOME_GET, { t: tok }, HOMEGET_MS, function (j) {
+  /* 답 = { a: 답 | null, why: 못 받은 까닭 } — why = Worker 말(stale·unknown·ended·off·none·bad) · 'api'(꼴 다름) · 'http'(JSON 아닌 2xx 밖) · 'time' · 'net'.
+     🔎 까닭은 물러남 기록 fallback:home:nodata-<why> 에 싣는다(2026-12-03 — 11-29 밤 nodata 3번이 낡은 명부인지 느린 망인지 못 갈랐다). */
+  function askHome(tok, ms) {
+    var why = 'none';
+    return askPost(ONF_HOME_GET, { t: tok }, ms || HOMEGET_MS, function (j) {
       if (j.ok === false && j.why === 'off') homeOff();
-      return j.ok === true && j.api === 3 && j.v && typeof j.v === 'object' ? j : null;
-    }, function (st) { if (st === 503) homeOff(); });
+      if (j.ok === true && j.api === 3 && j.v && typeof j.v === 'object') return j;
+      why = j.ok === false && typeof j.why === 'string' ? j.why : 'api';
+      return null;
+    }, function (st) { why = 'http'; if (st === 503) homeOff(); }, function (k) { why = k; }).then(function (a) { return { a: a, why: a ? '' : why }; });
   }
 
   /* iframe 에 GAS 웹앱을 띄우고, 키보드·팬 보정을 붙인다.
@@ -1691,13 +1697,18 @@
         }
       }
       global.addEventListener('message', onMsg);
-      askHome(opts.tok).then(function (a) {
-        if (done) return;
-        if (!a) return back('nodata');
-        d = a; dAt = Date.now();
-        if (pend) boot(pend);
-      });
-      hw = helloWait(frameEl, OUT_MS, function () { back('hello'); });   // hello 없음 — 정적 홈이 안 실렸다(slow) · ⏳ 위 hello 시계
+      /* 🔁 답 없음이 느림·끊김(time·net)이면 한 번 더 — 시한 HOMEGET_RETRY_MS(2026-12-03 구글 비우기 D 준비: 11-29 밤 아이폰 blk:*:time 과 같은 때 nodata — 1.5초는 폰 망에 짧다).
+         정적 홈은 그동안 그대로 뜨고(hello 는 pend 에 기다린다) · 두 번째도 없으면 지금 길(D 전까지 마지막 그물 · 기록 nodata-<까닭>). 데이터 상태(stale·none·ended·unknown)는 다시 물어도 같다 — 바로. */
+      (function ask(n) {
+        askHome(opts.tok, n ? HOMEGET_RETRY_MS : HOMEGET_MS).then(function (r) {
+          if (done) return;
+          if (!r.a && !n && (r.why === 'time' || r.why === 'net')) return ask(1);
+          if (!r.a) return back('nodata-' + r.why);
+          d = r.a; dAt = Date.now();
+          if (pend) boot(pend);
+        });
+      })(0);
+      hw = helloWait(frameEl, OUT_MS, function (k) { back(helloWhy(k)); });   // hello 없음 — 정적 홈이 안 실렸다(slow) · ⏳ 위 hello 시계
       var hu = outUrl('home');   // 🛟 전 판이면 /prev/home/
       try { if (frameEl.isConnected && frameEl.contentWindow) frameEl.contentWindow.location.replace(hu); else frameEl.src = hu; } catch (e) { frameEl.src = hu; }   // 📱 replace — openExec 끝 주석
     }
@@ -2024,7 +2035,7 @@
     prevGo: prevGo,   // 🛟 전 판으로 물러나기(위) — 선생님 껍데기 정적 홈·과제 판·확장 창도 이 하나
     printOut: printOut,   // 🖨️ 프린트용 교재 정적 먼저(2026-11-12 · index.html 이 mode=print 일 때만 부른다)
     outOpen: outOpen,   // 🌤 교재 판을 정적 판으로 여는 한 함수(학생·선생님 bookMake · 선생님 「교재 옆에」 · 2026-10-31 넓히기)
-    fallBack: fallBack, fallBlocked: fallBlocked, fallOk: fallOk, helloWait: helloWait,   // 🔁 물러남 기억 한 곳(위 FALL_KEY) — 선생님 껍데기 정적 홈·정적 교재도 이 셋만
+    fallBack: fallBack, fallBlocked: fallBlocked, fallOk: fallOk, helloWait: helloWait, helloWhy: helloWhy,   // 🔁 물러남 기억 한 곳(위 FALL_KEY) — 선생님 껍데기 정적 홈·정적 교재도 이 셋만
     get WORKER() { return wBase(); },   // 🏫 Worker 바탕 주소(밖으로 4-④-2c 2026-10-30 · 선생님 껍데기 /t/login·/clog) — 위 wBase() 한 곳에서(서울 길 · 물러나면 workers.dev)
     verWatch: verWatch,   // 🔄 새 코드 알아채기(2026-11-14 · 선생님 껍데기 mount 도 같은 함수)
     printTitle: printTitle,   // 📄 선생님 껍데기(teacher/index.html) 판도 같은 함수

@@ -1184,11 +1184,14 @@ ta('S6a 안 묻는 때 — 홈 표시 없음·기기 out=0·토큰 없음·그�
   assert.strictEqual(y.calls.length, 1, '⛔ 하루 지난 홈 물러남이 아직 막는다');
 });
 
-ta('S6b /home/get 이 HOMEGET_MS(1500) 넘김 → 지금 길 · 늦은 답은 무시 · 그날 기록 없음', async () => {
+ta('S6b /home/get 이 HOMEGET_MS(1500) 넘김 → 한 번 더(HOMEGET_RETRY_MS 4000 · 2026-12-03) · 또 넘김 → 지금 길 · 늦은 답은 무시 · 그날 기록 없음', async () => {
   const s = hsetup();
   s.send({ onf: 'outHello' }, s.homeWin, OUT_O);
   s.fire(1500); await flush();
-  assert.strictEqual(s.frameEl.src, HSRC, '⛔ 시한 넘었는데 지금 길로 안 갈아 끼웠다');
+  assert.strictEqual(s.calls.length, 2, '⛔ 첫 시한 넘김 뒤 한 번 더 안 물었다');
+  assert.strictEqual(s.frameEl.src, HOME_URL, '⛔ 다시 묻는 동안 정적 홈을 버렸다');
+  s.fire(4000); await flush();
+  assert.strictEqual(s.frameEl.src, HSRC, '⛔ 두 번째도 넘었는데 지금 길로 안 갈아 끼웠다');
   s.calls[0].ok(200, HANS()); await flush();
   s.send({ onf: 'outHello' }, s.homeWin, OUT_O);
   assert.strictEqual(boots(s.homeWin).length, 0, '⛔ 늦은 답 뒤 outBoot');
@@ -1206,8 +1209,9 @@ ta('S6b unknown·ended·stale·none · api 다름 · v 없음 · 500 · 끊김 �
   for (const [nm, go] of cases) {
     const s = hsetup();
     s.send({ onf: 'outHello' }, s.homeWin, OUT_O);
-    go(s.calls[0]); await flush(); if (s.calls[1]) go(s.calls[1]); await flush();
+    for (let i = 0; i < 4; i++) { if (s.calls[i] && !s.calls[i].used) { s.calls[i].used = 1; go(s.calls[i]); } await flush(); }   // 끊김 = 바탕 둘(서울·예비) · 한 번 더(2026-12-03)
     assert.strictEqual(s.frameEl.src, HSRC, '⛔ ' + nm + ' — 지금 길로 안 갈아 끼웠다: ' + s.frameEl.src);
+    assert.strictEqual(s.calls.length, nm === '끊김' ? 3 : 1, '⛔ ' + nm + ' — 다시 묻기 횟수(끊김만 한 번 더 · 데이터 상태는 다시 물어도 같다)');
     assert.strictEqual(boots(s.homeWin).length, 0, '⛔ ' + nm + ' — outBoot 을 보냈다');
     s.fire(2500); s.fire(1500); await flush();
     assert.ok(!(held(s.g.localStorage.m, 'onfOutFailHome')), '⛔ ' + nm + ' — 그날 홈 물러남을 적었다');
@@ -1351,8 +1355,8 @@ ta('N5 새 기기의 다른 실패(그리기 전 notice·stale · 스위치 꺼�
   o.send({ onf: 'outHello' }, o.homeWin, OUT_O);
   o.calls[0].ok(503, { ok: false, why: 'off' }); await flush();
   assert.ok(held(o.g.localStorage.m, 'onfOutFailHome'), '⛔ 새 기기 스위치 꺼짐 — 그날 기록이 없다');
-  const t = hsetup({ ls: LSf() });   // 답 없음(HOMEGET_MS) = 종전: 지금 길 · 기록 없음
-  t.fire(1500); await flush();
+  const t = hsetup({ ls: LSf() });   // 답 없음(HOMEGET_MS · 한 번 더 HOMEGET_RETRY_MS) = 지금 길 · 기록 없음
+  t.fire(1500); await flush(); t.fire(4000); await flush();
   assert.strictEqual(t.frameEl.src, HSRC);
   assert.ok(!(held(t.g.localStorage.m, 'onfOutFailHome')));
 });
@@ -1362,7 +1366,7 @@ ta('N6 flushWorth 의 onfOutUsed 판정은 그대로 · 링크 직행(whoQ)은 �
   assert.ok(/OUT_USED/.test(at('function flushWorth(b)', 500)), '⛔ flushWorth 의 onfOutUsed 판정이 사라졌다');
   assert.ok(!/OUT_USED/.test(at('function whoQ(s)', 400)), '⛔ whoQ 가 아직 차가운 기기를 뺀다');
   assert.ok(/var mk = mainBook\(src\), cold = homeCold\(\);/.test(src) && /opts\.hooks \|\| null, cold \? HOME_PAINT_MS_COLD : 0\);/.test(src), '⛔ 차가운 기기 첫 판 시한(쓴 표시 적기 전에 잰다)');
-  assert.ok(/hw = helloWait\(el, ms \|\| OUT_MS, function \(\) \{ if \(!booted\) bad\('hello'\); \}\);/.test(src), '⛔ openApp 이 받은 시한을 안 쓴다');
+  assert.ok(/hw = helloWait\(el, ms \|\| OUT_MS, function \(k\) \{ if \(!booted\) bad\(helloWhy\(k\)\); \}\);/.test(src), '⛔ openApp 이 받은 시한을 안 쓴다');
 });
 
 ta('N7 시한 실패 사다리(종전 Ruling 6 「새 기기 첫 번째만 면제」를 대신 · 쓴 기기도 같다) — 연속 1 = 0 · 2 = 10분(그 동안 정적 0) · hello·그리기 섞여도 셈 · mismatch 는 셈에 안 들어감 · 그리면 셈 지움', async () => {
@@ -1774,6 +1778,53 @@ ta('P3 망·다리·데이터 탓(bridge·hello·nodata 류)·전 판 도장 모
   s2.send({ onf: 'openBook', href: E1, out: 1 }, s2.homeInner);
   outWin(s2, s2.panels()[0]); s2.fire(2500);
   assert.strictEqual(s2.panels()[0].kids[0].src, SRC1, '⛔ hello 시한에 전 판으로 갔다(망 느림과 못 가른다 — 안 탄다)');
+});
+
+/* ═══ 🧭 구글 대신 갈 곳(2026-12-03 · 구글 비우기 D 준비) — 11-29 밤 학생 홈 nodata 3 · 12-01 과제 판 hello 1 이 구글로 갔다 ═══
+   ① 학생 홈 답 없음의 까닭을 clog 에(fallback:home:nodata-<까닭>) · 느림·끊김(time·net)은 한 번 더(HOMEGET_RETRY_MS) — 다시 묻기로 받으면 정적 홈 그대로
+   ② hello 시계가 「문서는 섰는데 첫 말 없음」(dead)과 「문서가 아직 오는 중」(slow)을 가른다 — dead = 판 고장 → hello-dead = PREV_WHY(전 판) · slow = 종전 'hello' */
+ta('NG1 홈 답 없음 까닭 기록 — unknown·stale → nodata-<까닭> 바로 · 시한 두 번 → nodata-time · 다시 묻기로 받으면 정적 홈 그대로(물러남 0)', async () => {
+  const beaconsOf = (s) => { const b = []; s.g.navigator.sendBeacon = (u, x) => { b.push(JSON.parse(x)[0].c); return true; }; return b; };
+  for (const why of ['unknown', 'stale', 'ended', 'none']) {
+    const s = hsetup(), b = beaconsOf(s);
+    s.send({ onf: 'outHello' }, s.homeWin, OUT_O);
+    s.calls[0].ok(200, { ok: false, why }); await flush(); await flush();
+    assert.strictEqual(s.frameEl.src, HSRC, '⛔ ' + why + ' — 지금 길이 아니다');
+    assert.strictEqual(s.calls.length, 1, '⛔ ' + why + ' — 데이터 상태인데 다시 물었다');
+    assert.deepStrictEqual(b, ['fallback:home:nodata-' + why + ':0'], '⛔ ' + why + ' — 까닭이 clog 에 없다: ' + JSON.stringify(b));
+  }
+  const t = hsetup(), tb = beaconsOf(t);
+  t.send({ onf: 'outHello' }, t.homeWin, OUT_O);
+  t.fire(1500); await flush(); t.fire(4000); await flush(); await flush();
+  assert.deepStrictEqual(tb, ['fallback:home:nodata-time:0'], '⛔ 시한 두 번 — 까닭: ' + JSON.stringify(tb));
+  const r = hsetup(), rb = beaconsOf(r);   // 첫 시한 → 다시 묻기 → 답 = 정적 홈 그대로
+  r.send({ onf: 'outHello' }, r.homeWin, OUT_O);
+  r.fire(1500); await flush();
+  const a = HANS();
+  r.calls[1].ok(200, a); await flush();
+  assert.deepStrictEqual(boots(r.homeWin), [[{ onf: 'outBoot', src: HSRC, tok: 'TOK', d: a }, OUT_O]], '⛔ 다시 묻기로 받은 답을 정적 홈에 안 보냈다');
+  assert.strictEqual(r.frameEl.src, HOME_URL, '⛔ 다시 묻기로 받았는데 물러났다');
+  assert.deepStrictEqual(rb, [], '⛔ 다시 묻기로 받았는데 물러남 clog');
+  const y = hsetup();
+  assert.strictEqual(y.g.ONF.frame.fallBack('home', 'nodata-time'), -1, '⛔ nodata-<까닭> 이 skip 이 아니다(데이터·망 상태 — 그날 기록 없음)');
+});
+ta('NG2 hello 시계 kind — load 뒤 첫 말 없음 = dead → hello-dead(PREV_WHY · 전 판) · load 전 = slow → hello(종전) · load 못 듣는 액자 = slow', async () => {
+  const s = setup({});
+  const F = s.g.ONF.frame, mkEl = () => { const L = {}; return { L, addEventListener(t, f) { L[t] = f; }, removeEventListener(t) { delete L[t]; } }; };
+  const e1 = mkEl(); let k1 = null;
+  F.helloWait(e1, 2500, (k) => { k1 = k; }); e1.L.load(); s.fire(2500);
+  assert.strictEqual(k1, 'dead', '⛔ 문서가 섰는데 첫 말이 없는 판을 dead 로 안 갈랐다');
+  const e2 = mkEl(); let k2 = null;
+  F.helloWait(e2, 2500, (k) => { k2 = k; }); s.fire(2500); assert.strictEqual(k2, null, '⛔ 문서가 오는 중인데 첫 시한에 물러났다'); s.fire(7500);
+  assert.strictEqual(k2, 'slow', '⛔ 문서가 끝내 안 온 판이 slow 가 아니다');
+  let k3 = null; F.helloWait({}, 2500, (k) => { k3 = k; }); s.fire(2500);
+  assert.strictEqual(k3, 'slow', '⛔ load 를 못 듣는 액자를 dead 로 갈랐다(판 고장이라 단정 못 한다)');
+  assert.strictEqual(F.helloWhy('dead'), 'hello-dead'); assert.strictEqual(F.helloWhy('slow'), 'hello'); assert.strictEqual(F.helloWhy(), 'hello');
+  const ls = LSf(), p = prevSetup({ ls, v: { v: 'a'.repeat(16), p: 'b'.repeat(16) } }); await tick();
+  assert.strictEqual(p.g.ONF.frame.prevGo('book', 'hello-dead'), true, '⛔ hello-dead 가 전 판으로 안 간다');
+  assert.ok(p.beacons.indexOf('prev:book:hello-dead') >= 0, '⛔ clog prev:book:hello-dead 가 없다');
+  const q = prevSetup({ ls: LSf(), v: { v: 'a'.repeat(16), p: 'b'.repeat(16) } }); await tick();
+  assert.strictEqual(q.g.ONF.frame.prevGo('book', 'hello'), false, '⛔ 망 느림(hello)인데 전 판으로 갔다');
 });
 
 (async () => {

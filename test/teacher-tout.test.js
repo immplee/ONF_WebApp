@@ -669,7 +669,7 @@ t('W4s 📱 구글 토큰 없는 기기(WebKit · 입장권만) — 정적 판 �
   assert.ok(G.nav.length >= 1);
   const W = fs.readFileSync(path.join(__dirname, '..', 'teacher', 'index.html'), 'utf8');
   assert.match(W, /function gNone\(\) \{ return !pending && devkeyOff\(\); \}/, '구글 없는 기기 = 이 페이지 구글 토큰 없음 + 열쇠 못 쓰는 기기');
-  assert.match(W, /me\.hw = helloAt\(hwFr, outWait\(HWOUT_HELLO_MS\), function \(\) \{ if \(!me\.hi && !me\.ok\) hwOutBack\(me, 'hello'\); \}\); \}/, '과제 판 머리 시한도 세 배(⏳ hello 시계 helloAt 로 · 2026-11-29)');
+  assert.match(W, /me\.hw = helloAt\(hwFr, outWait\(HWOUT_HELLO_MS\), function \(k\) \{ if \(!me\.hi && !me\.ok\) hwOutBack\(me, helloWhyOf\(k\)\); \}\); \}/, '과제 판 머리 시한도 세 배(⏳ hello 시계 helloAt 로 · 2026-11-29)');
   assert.match(W, /hwOutBack\(me, 'paint'\); \}, outWait\(HWOUT_KNOCK_MS\)\); \}/, '과제 판 노크 시한도 세 배');
   assert.match(W, /if \(!outSlow\(why\)\) ONF\.frame\.fallBack\('hwbook', why\);/, '과제 판 느린 물러남은 기억 안 남김');
   assert.match(W, /if \(!outSlow\(why\)\) ONF\.frame\.fallBack\(key, why\);/, '선생님 홈·확장 창 느린 물러남도');
