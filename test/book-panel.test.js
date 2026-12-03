@@ -405,7 +405,13 @@ t('Esc — 판이 열려 있으면 닫는다', () => {
 
 t('⛔ 어느 프레임 코드에도 unload 처리기가 없다(bfcache 「뒤로」를 막는다)', () => {
   for (const f of ['assets/onf-frame.js', 'index.html', 'teacher/index.html']) {
-    const src = fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
+    let src = fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
+    //   🚪 예외 하나 — 과제를 올리는 **동안에만** 다는 탭 닫기 경고(hwlBusy · 2026-12-04): 켤 때 달고 끌 때 뗀다(그 밖엔 bfcache 그대로)
+    if (f === 'assets/onf-frame.js') {
+      const ok = "function hwlBusy(on) { if (on === HWL_BUSY) return; HWL_BUSY = on; if (on) window.addEventListener('beforeunload', hwlBu); else window.removeEventListener('beforeunload', hwlBu); }";
+      assert.ok(src.includes(ok), '⛔ 올리는 중 경고 처리기가 켤 때 달고 끌 때 떼는 꼴이 아니다');
+      src = src.replace(ok, '');
+    }
     assert.ok(!/addEventListener\(\s*['"](?:before)?unload['"]|onunload\s*=/.test(src), '⛔ ' + f + ' 에 unload 처리기');
   }
 });
@@ -1058,6 +1064,43 @@ t('📤🔐 과제 끝맺음 맡기기(hwFin) — credentialless 창이 맡긴 �
   assert.ok(!('onfHwFin' in ls), '⛔ 끝난 끝맺음을 안 뺐다');
   for (let i = 0; i < 25; i++) s.send({ onf: 'hwFin', on: true, job: { sid: 's' + i, ymd: 'D' } }, s.homeInner);
   assert.strictEqual(JSON.parse(ls.onfHwFin).length, 20, '⛔ 맡긴 끝맺음 개수 상한이 없다');
+});
+
+t('🚪🔐 올리다 멈춘 과제 맡기기(hwLeft) — 탭 칸을 이 껍데기 저장소에 둔다 · 홈 액자 말만 · null = 빼기 · hwLeftAsk 엔 그 창·그 출처로 전부 · 열쇠·크기·개수 거름 (Ownify 2026-12-04)', () => {
+  const s = setup(), ls = {};
+  s.g.localStorage = { getItem: (k) => (k in ls ? ls[k] : null), setItem: (k, v) => { ls[k] = String(v); }, removeItem: (k) => { delete ls[k]; } };
+  const e = { at: 1000, x: 0, l: [{ d: '2026-12-04', k: 'a' }] };
+  s.send({ onf: 'hwLeft', k: 'abc123:t1t1t1', e }, win('stranger', s.top));
+  s.send({ onf: 'hwLeft', k: 'abc123:t1t1t1', e }, s.homeInner, 'https://evil.example.com');
+  s.send({ onf: 'hwLeft', k: '../x', e }, s.homeInner);
+  s.send({ onf: 'hwLeft', k: 'abc123:big', e: { at: 1, pad: 'x'.repeat(3000) } }, s.homeInner);
+  s.send({ onf: 'hwLeft', k: 'abc123:arr', e: [1] }, s.homeInner);
+  assert.ok(!('onfHwLeft' in ls), '⛔ 남의 창·남의 출처·이상한 열쇠·큰 값·배열을 맡았다');
+  s.send({ onf: 'hwLeft', k: 'abc123:t1t1t1', e }, s.homeInner);
+  s.send({ onf: 'hwLeft', k: 'abc123:t1t1t1', e: Object.assign({}, e, { x: 1 }) }, s.homeInner);
+  const pg = JSON.parse(ls.onfHwLeft)['abc123:t1t1t1'].pg;
+  assert.ok(/^[a-z0-9]{4,10}$/.test(pg), '⛔ 맡긴 칸에 이 껍데기 판 표(pg)가 없다');
+  assert.deepStrictEqual(JSON.parse(ls.onfHwLeft), { 'abc123:t1t1t1': Object.assign({}, e, { x: 1, pg }) }, '⛔ 같은 칸을 갈아 끼우지 않았다');
+  s.homeInner.sent.length = 0;
+  s.send({ onf: 'hwLeftAsk' }, win('stranger', s.top));
+  s.send({ onf: 'hwLeftAsk' }, s.homeInner);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(s.homeInner.sent)), [[{ onf: 'hwLeft', all: { 'abc123:t1t1t1': Object.assign({}, e, { x: 1, pg }) } }, 'https://n-abc-0lu-script.googleusercontent.com']], '⛔ 물은 그 창·그 출처로 전부를 안 줬다(또는 남의 창에 줬다)');
+  s.send({ onf: 'hwLeft', k: 'abc123:t1t1t1', e: null }, s.homeInner);
+  assert.ok(!('onfHwLeft' in ls), '⛔ null(빼기)로 안 뺐다');
+  for (let i = 0; i < 25; i++) s.send({ onf: 'hwLeft', k: 'abc123:t' + i, e: { at: i, x: 0, l: [] } }, s.homeInner);
+  const kept = Object.keys(JSON.parse(ls.onfHwLeft));
+  assert.ok(kept.length === 20 && !kept.includes('abc123:t0') && kept.includes('abc123:t24'), '⛔ 칸 상한이 없거나 새 칸을 버렸다');
+  //   껍데기가 닫히면 이 판이 맡은 칸 = 나감(x) · 남의 판 칸은 그대로
+  ls.onfHwLeft = JSON.stringify(Object.assign(JSON.parse(ls.onfHwLeft), { 'abc123:other': { at: 5, x: 0, l: [], pg: 'zzzz' } }));
+  (s.listeners.pagehide || []).forEach((f) => f({}));
+  const after = JSON.parse(ls.onfHwLeft);
+  assert.ok(after['abc123:t24'].x === 1 && after['abc123:other'].x === 0, '⛔ 껍데기가 닫힐 때 제 판 칸을 나감으로 안 적었다(또는 남의 판 칸까지)');
+  //   올리는 중(hwBusy) — 껍데기가 탭 닫기 경고를 대신 띄운다 · 홈 액자 말만
+  const bu = () => { const ev = { prevented: false, preventDefault() { this.prevented = true; } }; (s.listeners.beforeunload || []).forEach((f) => f(ev)); return ev.prevented; };
+  assert.strictEqual(bu(), false, '⛔ 올리는 게 없는데 경고');
+  s.send({ onf: 'hwBusy', on: true }, win('stranger', s.top)); assert.strictEqual(bu(), false, '⛔ 남의 창 말로 경고를 켰다');
+  s.send({ onf: 'hwBusy', on: true }, s.homeInner); assert.strictEqual(bu(), true, '⛔ 올리는 중인데 껍데기가 탭 닫기 경고를 안 띄운다(사파리 = 액자 경고가 막힘)');
+  s.send({ onf: 'hwBusy', on: false }, s.homeInner); assert.strictEqual(bu(), false, '⛔ 다 올렸는데 경고가 남았다');
 });
 
 console.log('[앞 판 규칙 — 2026-10-16 Peter 「B로 가자」 창 B안 ② (설계 4.4) · 판 안에서 연 판을 닫으면 앞 판 · 홈 링크·메뉴는 전부 닫기]');

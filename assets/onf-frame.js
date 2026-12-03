@@ -830,6 +830,13 @@
          ⚠️ 학생 구분은 안 한다 — 남의 것이면 서버가 gone 으로 답해 그 창이 뺀다(_onfHwUpEnd 는 세션의 토큰을 본다). */
       if (ev.data.onf === 'hwFin') { hwFinKeep(ev.data); return; }
       if (ev.data.onf === 'hwFinAsk') { try { ev.source.postMessage({ onf: 'hwFin', jobs: hwFinList() }, ev.origin); } catch (eH) {} return; }
+      /* 🚪 올리다 멈춘 과제 맡기기(Ownify 2026-12-04 Peter 「남은 틈도 막아」) — hwFin 과 같은 까닭: credentialless 창(위 openExec 우회)의 과제 화면은 제 저장소가
+         페이지와 같이 사라져 「다음에 열 때 올리다 멈춘 과제 안내」를 못 지킨다 → 그 창이 탭 칸(k = 토큰 꼬리:탭 · e = {at, x, l} 또는 null = 빼기)을 맡기고 열 때 묻는다(hwLeftAsk).
+         ⛔ 위 홈 자물쇠를 지난 말만 · 답은 물은 그 창·그 출처로 · 칸 하나는 JSON 2KB 이하 평범한 객체(histSmall) · 스무 칸까지(오래된 at 부터 버림). 닫힌 칸 가르기·꼬리 거르기는 과제 화면 몫. */
+      if (ev.data.onf === 'hwLeft') { hwLeftKeep(ev.data); return; }
+      /* 🚪 올리는 중(hwBusy) — 과제 화면이 액자 안에서 띄우는 탭 닫기 경고(beforeunload)는 사파리 데스크톱이 「다른 출처 액자」라 막는다(재현 실측 · 크롬은 뜬다) → 이 껍데기가 대신 띄운다. */
+      if (ev.data.onf === 'hwBusy') { hwlBusy(ev.data.on === true); return; }
+      if (ev.data.onf === 'hwLeftAsk') { try { ev.source.postMessage({ onf: 'hwLeft', all: hwLeftAll() }, ev.origin); } catch (eL) {} return; }
       // 탭 제목 — 앱(=GAS)만 학생 이름을 안다. 보이는 탭 제목은 **이 창**이 정하므로 받아서 세운다.
       //   위 오리진 검사를 이미 통과한 메시지다. 줄바꿈을 지우고 길이를 잘라 그대로 쓴다.
       if (ev && ev.data && ev.data.onf === 'title' && typeof ev.data.t === 'string') {
@@ -863,6 +870,23 @@
       if (d.on === true) a.push(JSON.parse(JSON.stringify(j)));
       a = a.slice(-20);
       try { if (a.length) localStorage.setItem('onfHwFin', JSON.stringify(a)); else localStorage.removeItem('onfHwFin'); } catch (e) {}
+    }
+    /* 이 껍데기 판(페이지 한 번 열림)의 표 — 맡긴 칸에 붙인다. 껍데기가 닫히면(pagehide) 이 판이 맡은 칸을 「나감(x)」으로 적는다:
+       액자 안 과제 화면의 나감 말은 껍데기도 같이 닫히는 중이라 못 닿는다(재현 실측 · 그대로 두면 3분 동안 「살아 있는 탭」으로 읽혀 안내가 늦다). */
+    var HWL_PG = Math.random().toString(36).slice(2, 10), HWL_BUSY = false;
+    window.addEventListener('pagehide', function () { var o = hwLeftAll(), k, ch = false; for (k in o) if (o[k] && o[k].pg === HWL_PG && !o[k].x) { o[k].x = 1; ch = true; } if (ch) try { localStorage.setItem('onfHwLeft', JSON.stringify(o)); } catch (e) {} });
+    /* ⛔ 탭 닫기 경고 처리기는 **올리는 동안에만** 단다 — 늘 달아 두면 bfcache 「뒤로」를 막는다(아래 검사 「unload 처리기 없음」 · 파이어폭스는 beforeunload 만 있어도 bfcache 를 끈다). */
+    function hwlBu(e) { e.preventDefault(); e.returnValue = ''; }
+    function hwlBusy(on) { if (on === HWL_BUSY) return; HWL_BUSY = on; if (on) window.addEventListener('beforeunload', hwlBu); else window.removeEventListener('beforeunload', hwlBu); }
+    function hwLeftAll() { try { var o = JSON.parse(localStorage.getItem('onfHwLeft') || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } }
+    function hwLeftKeep(d) {
+      var k = typeof d.k === 'string' ? d.k : '', o, ks;
+      if (!/^[A-Za-z0-9_-]{1,12}:[a-z0-9]{1,16}$/.test(k) || (d.e !== null && !histSmall(d.e))) return;
+      o = hwLeftAll();
+      if (d.e === null) delete o[k]; else { o[k] = JSON.parse(JSON.stringify(d.e)); o[k].pg = HWL_PG; }
+      ks = Object.keys(o).sort(function (a, b) { return (+(o[b] && o[b].at) || 0) - (+(o[a] && o[a].at) || 0); });
+      ks.slice(20).forEach(function (x) { delete o[x]; });
+      try { if (Object.keys(o).length) localStorage.setItem('onfHwLeft', JSON.stringify(o)); else localStorage.removeItem('onfHwLeft'); } catch (e) {}
     }
     var histWin = null, histOrigin = '', histDepth = 0;   // 깊이 = 지금 기록에 쌓인 우리 칸 수(칸 state.n 에서 다시 읽는다)
     /* 🔄 되살린 판 칸 붙잡기(검토 2026-11-12 · ⚠️ 쌍둥이: teacher/index.html rsHoldOn) — rsBoot 가 줄에 세운 판 칸을 홈이 창·탭 칸을 되살리기 끝낼 때까지 손짓에 안 쌓는다
