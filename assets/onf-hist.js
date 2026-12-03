@@ -5,7 +5,7 @@
       되살린 창·판을 다 닫고도 뒤로가 옛 칸을 밟아 헛돌고 · 닫은 교재·과제 판이 되살아나고 · **옛 칸에 닿는 순간 브라우저가 안쪽 액자(홈)를 통째로 다시 읽었다**
       (크롬 실측 2026-11-11 — 옛 칸의 액자 기록이 다시 읽기 전 문서 것이라). 옛 칸은 지울 수 없고(걷으러 가도 액자가 다시 읽힌다) 밟으면 안 된다.
       → 칸마다 깊이(onfD)를 적는다. 다시 읽힌 순간의 깊이 = **바닥**(floor): 그 칸은 「아무것도 안 열림」으로 읽히고(state = null), 새 칸은 그 위에만 쌓인다.
-        뒤로가 바닥 아래(옛 칸)에 닿으면 우리 것은 다 닫힌 뒤다 → 껍데기에 안 알리고 곧장 사이트 밖으로(go(-(깊이+1))). back·go 는 바닥 아래로 안 내려간다.
+        뒤로가 바닥 아래(옛 칸)에 닿으면 껍데기에 안 알리고 「홈페이지를 나갈까요?」 — 확인 = 사이트 밖(go(-(깊이+1))) · 취소 = 그 칸이 새 바닥(2026-12-04 · 종전 곧장 밖). back·go 는 바닥 아래로 안 내려간다.
    ② 줄(학생 껍데기 · data-gq) — WebKit·크롬은 손짓 밖에 쌓은 칸을 뒤로에서 건너뛴다(WebKit 은 앞 칸 하나 더). 선생님 껍데기는 제 줄(histQ)이 있고 학생 껍데기엔 없었다
       → 손짓 밖(userActivation 꺼짐)이면 줄에 세웠다가 어느 액자든 손을 뗄 때(hwTap)·껍데기를 누를 때 차례대로 쌓는다. state·back·go 는 줄을 먼저 본다.
       줄 안에서 홈 칸은 판 칸 아래로 끼운다(되살릴 땐 판이 홈 창보다 먼저 칸을 민다 — 「판 칸은 늘 홈 칸 위」가 껍데기 popstate 의 전제).
@@ -14,7 +14,7 @@
       (되돌아오는 popstate 도 삼킨다 · 앞으로 = 아무 일 없음) · 바닥 이하면 ①(밖으로). 표식뿐인 칸(onfD·onfL)은 껍데기엔 null.
    ④ 탭 첫 페이지가 껍데기면 밖이 없다 — 아래 toFirst.
    ⑤ 붙잡기(hold · 검토 2026-11-12) — 되살린 판 칸을 홈이 창 칸을 되살릴 때까지 줄에 둔다(아래 holdSet · 자리 칸 sp) · 껍데기가 onfHistL.hold 로 켜고 끈다.
-   ⚠️ 한계: 새로 고침 뒤 **한 번도 안 만지고** 누른 뒤로는 사이트 밖으로 나간다(손짓 밖 칸은 브라우저가 건너뛰고 · 그 아래는 옛 칸이다). 배포 전 칸(onfD 없음)은 바닥 0 으로 읽어 종전 그대로.
+   ⚠️ 한계: 새로 고침 뒤 **한 번도 안 만지고** 누른 뒤로는 옛 칸에 닿는다(손짓 밖 칸은 브라우저가 건너뛴다) — 창 하나씩 닫기가 아니라 「홈페이지를 나갈까요?」(위 ①). 배포 전 칸(onfD 없음)은 바닥 0 으로 읽어 종전 그대로.
    ⚠️ 한계(검토 2026-11-12): 새로 고침 뒤 판을 누르고 **3초 넘게 지나서** 홈이 창 칸을 되살려 밀면 그 칸은 판 칸 위에 선다(붙잡기는 손짓 활성화 창 안에서만 — 더 붙잡으면 브라우저가 그 칸을 뒤로에서 건너뛴다) — 그때는 뒤로 한 번이 헛돈다(종전과 같다).
       바닥에 되돌아와 맨 위 하나만 닫는 길은 안 한다 — 진짜 선생님 껍데기 크롬 실측(test/repro/hist-floor.mjs): 옛 칸에 닿는 순간 홈 액자 1번 · 과제 판 액자 1번이 통째로 다시 읽혀
       (홈은 다시 읽히며 제 되살리기·hello 칸 정리를 또 돈다 — 닫는 흉내와 겨룬다) 「뒤로 = 하나 닫기」가 아니라 「화면 전부 다시 읽기」가 된다(WebKit 은 학생 껍데기로 재면 다시 읽힘 0 — 크롬이 문제다 · 아이폰 Safari 만 따로 켜는 길은 실기기 실측 뒤에).
@@ -137,20 +137,56 @@
       try { nGo.call(H, was - D); } catch (e) {}
       setTimeout(function () { bounce = -1; }, 1500);   // 못 돌아갔으면 다음 칸을 삼키지 않게
       return;
-    } else {                                             // ① 옛 칸(바닥 아래 · 같은 깊이의 옛 칸)에 닿았다 — 껍데기에 안 알리고 곧장 밖으로
+    } else {                                             // ① 옛 칸(바닥 아래 · 같은 깊이의 옛 칸)에 닿았다 — 껍데기에 안 알리고 「홈페이지를 나갈까요?」(확인 = 밖)
       ev.stopImmediatePropagation();
       if (stuck) { stuck = false; toFirst(D); return; }   // ④ 지난번 나가기가 안 먹었다(밖이 없다) — 이번 뒤로에 첫 칸까지
       /* 나가는 중에 또 popstate = 아직 사이트 안(액자 문서가 바뀐 칸은 같은 깊이로 하나 더 있다 — 판·홈 액자가 처음 뜰 때의 기록 칸 · 학생 재현기 reload-chain 실측) → 남은 만큼 또 */
-      var first = !out;
-      out = true;
-      try { nGo.call(H, -(D + 1)); } catch (e) {}
-      /* ④ 1.5초 뒤에도 그 자리 = 밖이 없을 **수도** 있다 — ⛔ 여기서 또 움직이지 마라(검토 2026-11-12 실측: 앞 페이지가 1.8초 넘게 늦게 뜨면 나가는 중인데 한 번 더 go 해 탭 첫 칸(about:blank)까지 지나쳤다 · 크롬·WebKit).
-         표시만 해 두고 다음 뒤로에 첫 칸으로(그 사이 나가면 이 문서가 없어져 아무 일 없다) — 첫 페이지 탭은 뒤로 두 번에 첫 칸. */
-      if (first) setTimeout(function () { if (out && !own(nat())) stuck = true; out = false; }, 1500);
+      if (out) { try { nGo.call(H, -(D + 1)); } catch (e) {} return; }
+      /* 🚪 묻고 나서 나간다(Peter 2026-12-04 「지난 수업 자료 수정 모드에서 뒤로 = 확인도 없이 구글 첫 화면」 · 크롬 실측: 판 연 채 새로 고침 → 안 만지고 뒤로 = 곧장 밖).
+         새로 고침 뒤 손짓 전엔 브라우저가 이 문서의 칸을 뒤로 목적지로 안 쳐 줘서(뒤로 가두기 막기 — 칸을 못 쌓는다) 첫 뒤로는 늘 여기 옛 칸에 닿는다.
+         종전엔 그 순간 곧장 밖이었다 → 이 칸을 이 문서 바닥으로 삼아 머물고 묻는다. 취소 = 그대로(누름 = 손짓 → 미룬 칸이 그때 쌓인다) · 묻는 중 또 뒤로 = 창은 그대로 바닥만 내린다(크롬은 대개 그 뒤로를 이 문서 칸 통째 건너뛰기로 밖에 보낸다 — 손짓 없는 두 번째 뒤로는 브라우저 몫 · 실측 2026-12-04).
+         ⚠️ 크롬은 옛 칸에 닿는 순간 홈 액자를 한 번 다시 읽는다(test/repro/hist-floor.mjs — 그래서 종전엔 곧장 나갔다) — 홈은 제 기억으로 창·판을 되살린다(취소 = 보던 그대로). */
+      var bye = function () {
+        var d0 = D; out = true;
+        try { nGo.call(H, -(D + 1)); } catch (e) {}
+        /* ④ 1.5초 뒤에도 그 자리 = 밖이 없을 **수도** 있다 — ⛔ 여기서 또 움직이지 마라(검토 2026-11-12 실측: 앞 페이지가 1.8초 넘게 늦게 뜨면 나가는 중인데 한 번 더 go 해 탭 첫 칸(about:blank)까지 지나쳤다 · 크롬·WebKit).
+           표시만 해 두고 다음 뒤로에 첫 칸으로(그 사이 나가면 이 문서가 없어져 아무 일 없다) — 첫 페이지 탭은 묻고 확인한 뒤 뒤로 한 번 더에 첫 칸. */
+        setTimeout(function () { if (out && (D === d0 || !own(nat()))) stuck = true; out = false; }, 1500);
+      };
+      /* 손짓이 살아 있다 = 사람이 방금 「나가기」를 눌렀다(홈 「홈페이지를 나갈까요?」 확인의 액자 go(-2) — 손짓은 조상 창까지 켠다) → 또 묻지 않는다. 브라우저 뒤로 단추는 손짓이 아니다. */
+      var ua = null; try { ua = g.navigator.userActivation; } catch (eU) {}
+      if (ua && ua.isActive) { bye(); return; }
+      floor = D; try { nRep.call(H, stamp(null, D), ''); } catch (e) {}
+      leaveAsk(bye);
       return;
     }
     if (Q.length) Q = [];                                // 줄에 세운 채 진짜 뒤로 — 줄 칸은 그 아래 칸보다 위였다(선생님 histQ 와 같은 약속)
   }, true);
+  /* 🚪 「홈페이지를 나갈까요?」(홈 onfAskHome 과 같은 꼴 · 껍데기 색 변수) — 묻는 중 또 부르면 창 하나 그대로. 화면이 없으면(검사 그릇) 종전대로 곧장 나간다.
+     onfHistL.ask 로 갈아 끼울 수 있다(검사). 취소·Esc = 머묾 · 확인·Enter = yes() */
+  var asking = false;
+  function leaveAsk(yes) {
+    if (asking) return;
+    var A = g.onfHistL && g.onfHistL.ask;
+    if (typeof A === 'function') { asking = true; A(function () { asking = false; yes(); }, function () { asking = false; }); return; }
+    var doc = g.document;
+    if (!doc || !doc.createElement || !doc.body) { yes(); return; }
+    asking = true;
+    var m = doc.createElement('div');
+    m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.className = 'onf-hleave';
+    m.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45)';
+    var B = 'flex:1 1 0;height:44px;border-radius:14px;font:inherit;font-size:15px;font-weight:600;cursor:pointer;border:1.5px solid var(--onf-line,#e8ddcf);';
+    m.innerHTML = '<div style="box-sizing:border-box;width:calc(100% - 40px);max-width:340px;padding:22px 18px 18px;border-radius:28px;background:var(--onf-card,#fff);color:var(--onf-ink,#3d2b1f);box-shadow:0 10px 40px rgba(0,0,0,.2);text-align:left">'
+      + '<h3 style="margin:0 0 20px;font-size:19px;font-weight:700;line-height:1.35">홈페이지를 나갈까요?</h3><p style="display:flex;gap:10px;margin:0">'
+      + '<button type="button" data-a="no" style="' + B + 'background:var(--onf-card,#fff);color:var(--onf-ink,#3d2b1f)">취소</button>'
+      + '<button type="button" data-a="yes" style="' + B + 'background:#E07B39;border-color:#E07B39;color:#fff">확인</button></p></div>';
+    var done = function (ok) { asking = false; doc.removeEventListener('keydown', key, true); if (m.parentNode) m.parentNode.removeChild(m); if (ok) yes(); };
+    var key = function (e) { if (e.key === 'Escape') { e.preventDefault(); done(false); } else if (e.key === 'Enter') { e.preventDefault(); done(true); } };
+    m.onclick = function (e) { var a = e.target && e.target.getAttribute && e.target.getAttribute('data-a'); if (a === 'yes') done(true); else if (a === 'no' || e.target === m) done(false); };
+    doc.addEventListener('keydown', key, true);
+    doc.body.appendChild(m);
+    try { m.querySelector('[data-a="yes"]').focus(); } catch (e) {}
+  }
   function gesture() { gestAt = Date.now(); flush(true); }
   g.addEventListener('message', function (ev) { var d = ev && ev.data; if (d && d.onf === 'hwTap' && ev.source && ev.source !== g) gesture(); });
   g.addEventListener('pointerup', gesture, true);

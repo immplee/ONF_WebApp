@@ -41,6 +41,32 @@ t('뒤로 — 새 칸이 빠져 바닥에 서면 껍데기는 「바닥」(null)
   W.realBack(); assert.deepStrictEqual(W.pops, [null]); assert.ok(!W.left);
   W.realBack(); assert.deepStrictEqual(W.pops, [null], '⛔ 옛 칸의 popstate 가 껍데기에 샜다(닫은 판이 되살아난다)'); assert.ok(W.left, '⛔ 옛 칸에서 헛돈다');
 });
+t('🚪 새로 고침 뒤 손짓 없는 뒤로가 옛 칸에 닿으면 곧장 밖 아님 — 「홈페이지를 나갈까요?」(Peter 2026-12-04 · 크롬 실측 = 확인 없이 구글 첫 화면) · 확인 = 밖 · 취소 = 그 칸이 새 바닥 · 묻는 중 또 뒤로 = 창 하나 · 손짓 안(홈 확인의 go(-2)) = 또 묻지 않음', () => {
+  const run = (src) => {
+    const W = world({ active: false }); open3(W); W.boot(src);
+    const asks = []; W.g.onfHistL.ask = (yes, no) => asks.push({ yes, no });
+    W.realBack();                                               // 손짓 없이 뒤로 → 옛 칸 2
+    const r = { left: W.left, asks: asks.length, pops: W.pops.slice(), floor: W.g.onfHistL.floor(), st: W.g.history.state };
+    W.realBack(); r.left2 = W.left; r.asks2 = asks.length; r.floor2 = W.g.onfHistL.floor();   // 묻는 중 또 뒤로 → 옛 칸 1
+    return { W, r, asks };
+  };
+  const { W, r, asks } = run(SRC);
+  assert.ok(!r.left && r.asks === 1, '⛔ 묻지 않고 나갔다: ' + JSON.stringify(r));
+  assert.deepStrictEqual(r.pops, [], '⛔ 옛 칸을 껍데기에 알렸다(닫은 판이 되살아난다)');
+  assert.ok(r.floor === 2 && r.st === null, '⛔ 머문 칸이 이 문서 바닥이 아니다: ' + JSON.stringify(r));
+  assert.ok(!r.left2 && r.asks2 === 1 && r.floor2 === 1, '⛔ 묻는 중 또 뒤로 — 창이 둘이거나 나갔다: ' + JSON.stringify(r));
+  asks[0].yes(); W.run(); assert.ok(W.left, '⛔ 확인했는데 안 나갔다');
+  { // 취소 = 머묾 · 그 위로 다시 칸을 쌓고 뒤로 = 껍데기에 알림(새 바닥 위 칸)
+    const { W: V, asks: a } = run(SRC); a[0].no(); V.g.navigator.userActivation.isActive = true;
+    V.g.history.pushState({ onfBook: 7, n: 0, bd: 1 }, ''); V.realBack();
+    assert.ok(!V.left && V.pops.length === 1 && V.pops[0] === null, '⛔ 취소 뒤 쌓은 칸의 뒤로: ' + JSON.stringify({ left: V.left, pops: V.pops }));
+  }
+  { // 손짓 안 = 사람이 방금 「나가기」를 눌렀다(홈 확인 go(-2)) — 또 묻지 않고 밖
+    const V = world({ active: true }); open3(V); V.boot(); const a = []; V.g.onfHistL.ask = (y, n) => a.push(y);
+    V.realBack(); assert.ok(V.left && a.length === 0, '⛔ 손짓 안 나가기를 또 물었다');
+  }
+  const M = run(SRC.replace('leaveAsk(bye);', 'bye();')); assert.ok(M.r.left, '변이가 안 먹었다');
+});
 t('back·go 는 바닥 아래로 안 내려간다(껍데기가 세어 부른 go 가 옛 칸을 밟지 않는다) · 주소만 바꾸는 replaceState 는 바닥 칸 표식을 그대로 둔다', () => {
   const W = world({ active: true }); open3(W); W.boot();
   const h = W.g.history; h.pushState({ onfHist: 'x', n: 1 }, ''); h.go(-3); W.run();

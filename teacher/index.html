@@ -1548,6 +1548,7 @@ function histFlush() { if (!histQ.length || (typeof hwHistLate === 'function' &&
 function histGo(k, bk) { histFlush(); var v = Math.min(k, histQ.length); if (v) { histQ.length -= v; k -= v; } if (k > 0) { try { if (bk && k === 1) history.back(); else history.go(-k); } catch (e) {} } else if (v) histVirtPop(); }   // bk = 부르던 자리가 back() 이었다(같은 꼴 유지)
 function histVirtPop() { histVirt = true; try { var e; try { e = new PopStateEvent('popstate', { state: histTop() }); } catch (e1) { e = document.createEvent('Event'); e.initEvent('popstate', false, false); } window.dispatchEvent(e); } catch (e2) {} finally { histVirt = false; } }
 function histTap() { histFlush(); if (typeof hwHistSync === 'function') hwHistSync(); }   // 👆 손짓 안 — 줄 먼저, 그 위 과제 판 칸
+window.addEventListener('pointerup', function () { histTap(); }, true);   // 👆 껍데기 자체를 누름도 손짓(2026-12-04 — 새로 고침 뒤 첫 뒤로의 「홈페이지를 나갈까요?」 취소 · ✕ — 미뤄 둔 판·홈 칸을 그때 쌓는다)
 function bookOwner(s) { return (s && (s.onfBook || s.b)) || 0; }           // 판 칸·판 안쪽 칸이면 그 판 번호
 function histRun() { var t = histTop(); return bookOwner(t) ? Math.max(0, Number(t.bd) || 0) : 0; }   // 맨 위에서 이어진 판 칸 수
 function homeN() { return (typeof histDepth === 'number' && histDepth) || 0; }   // 그 아래 홈 칸 수 = 아래 onf-hist 블록의 histDepth(남의 액자 안이면 그 블록이 안 돈다 — 0)
