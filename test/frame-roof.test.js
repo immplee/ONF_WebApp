@@ -85,4 +85,48 @@ t('⛔ 옛 몸통이 다시 안 생겼다 — 선생님 껍데기엔 별칭만 �
   }
 });
 
+/* 🔐 ours·inside — 출처 자물쇠 공개 이름(ours = 그 액자 후손 · inside = 우리 액자 아무것의 후손 = 선생님 edgeOurs) */
+function lockCheck(fr, top) {
+  const exec = { parent: top }, sbx = { parent: exec }, user = { parent: sbx }, el = { contentWindow: exec }, pop = { parent: null }, lone = {}; lone.parent = lone;
+  assert.ok(fr.ours(user, el) && fr.ours(exec, el) && !fr.ours(pop, el) && !fr.ours(top, el) && !fr.ours(null, el) && !fr.ours(user, { contentWindow: null }), 'ours');
+  assert.ok(fr.inside(user) && fr.inside(exec) && !fr.inside(pop) && !fr.inside(lone) && !fr.inside(top), 'inside');
+  const hostile = { get parent() { throw new Error('x'); } }; assert.ok(!fr.inside(hostile) && !fr.ours(hostile, el), '던지는 parent');
+  let deep = user; for (let i = 0; i < 9; i++) deep = { parent: deep }; assert.ok(!fr.inside(deep), '상한 8');
+}
+t('🔐 ours·inside — 그 액자 후손 · 우리 액자 아무것의 후손 · 팝업·바깥·던지는 창·상한 8 은 아니다', () => { const top = {}; top.window = top; lockCheck(share(top), top); });
+t('🔐 inside 변이 — 부모 비교를 빼면(아무 창이나 안) 빨갛다', () => { const top = {}; top.window = top; mutant('inside 열기', 'if (w.parent === global) return true; if (w.parent === w) return false;', 'return true;', (s) => share(top, s), (fr) => lockCheck(fr, top)); });
+
+/* 🔑 fp — 지문 셈이 그대로(저장된 열쇠를 찾는다) */
+const djb = (x) => { let h = 5381; for (const ch of String(x)) h = ((h * 33) ^ ch.charCodeAt(0)) >>> 0; return h.toString(36); };
+function fpCheck(fr) { for (const x of ['', 'Tok_1', 'h6GwGprFBZMU', '/x?mode=share&fileId=F']) assert.strictEqual(fr.fp(x), djb(x), 'fp(' + x + ')'); assert.strictEqual(fr.fp('Tok_1'), '3rvl5n', '못 박은 값(origin/main 선생님 rsWin 이 ?mode=student&t=Tok_1 에 준 .s.3rvl5n)'); }
+t('🔑 fp — djb2·xor·36진 · 못 박은 값(학생 preKey·rsFp · 선생님 rsWin 이 같은 셈)', () => fpCheck(share({})));
+t('🔑 fp 변이 — 시작 값이 바뀌면 빨갛다', () => mutant('5381 → 5380', 'for (var i = 0, h = 5381;', 'for (var i = 0, h = 5380;', (s) => share({}, s), fpCheck));
+
+/* 🎚 sw — 주소 → 기억 → 기본 · 1 로 켤 때만 wipe · 열쇠는 부른 쪽 것 */
+function swWorld(search, st, src) { const m = Object.assign({}, st); const g = { location: { search }, localStorage: { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: (k) => { delete m[k]; } } }; return { fr: share(g, src), m }; }
+function swCheck(mk) {
+  let W = mk('', {}); assert.ok(W.fr.sw('out', 'onfOut') === true && !('onfOut' in W.m), '기본 켬 · 괜히 기억 안 함');
+  W = mk('', {}); assert.strictEqual(W.fr.sw('hwout', 'onf_hwout', false), false, 'def false');
+  W = mk('?out=0', {}); assert.ok(W.fr.sw('out', 'onfOut') === false && W.m.onfOut === '0', '0 기억');
+  W = mk('', { onfOut: '0' }); assert.strictEqual(W.fr.sw('out', 'onfOut'), false, '기억 읽기');
+  W = mk('?out=1', { onfOut: '0', onfOutFail: '1', keep: '1' }); assert.ok(W.fr.sw('out', 'onfOut', true, ['onfOutFail']) === true && W.m.onfOut === '1' && !('onfOutFail' in W.m) && W.m.keep === '1', '1 = 켜고 wipe');
+  W = mk('?out=0', { onfOutFail: '1' }); W.fr.sw('out', 'onfOut', true, ['onfOutFail']); assert.strictEqual(W.m.onfOutFail, '1', '0 은 wipe 안 함');
+  W = mk('?swap=x', { onfThSwap: '0' }); assert.strictEqual(W.fr.sw('swap', 'onfThSwap'), false, '모르는 주소 값 = 기억');
+  W = mk('', { onfSwap: 'zz' }); assert.strictEqual(W.fr.sw('swap', 'onfSwap', false), false, '모르는 기억 = 기본');
+}
+t('🎚 sw — 주소 1|0 기억 · 없으면 기억 · 그것도 없으면 기본(켬) · 1 일 때만 물러남 기억 지움 · 모르는 값 무시', () => swCheck((q, st) => swWorld(q, st)));
+t('🎚 sw 변이 — 0 일 때도 wipe 하면 빨갛다', () => mutant('wipe 늘 함', "if (v === '1') (wipe || [])", '(wipe || [])', (s) => s, (s) => swCheck((q, st) => swWorld(q, st, s))));
+
+t('⛔ 두 껍데기가 한 벌을 부른다 — 선생님 edge 출처 = isAppOrigin · edgeOurs = inside · rsWin = fp · BOOK_*·HWOUTV = sw(키 그대로) · 학생 index.html phonepanel·swap·out·preKey', () => {
+  assert.ok(/d\.onf !== 'edge' \|\| !\(window\.ONF && ONF\.frame && ONF\.frame\.isAppOrigin\(o\)\)/.test(TSRC) && /function edgeOurs\(w\) \{ return ONF\.frame\.inside\(w\); \}/.test(TSRC), '선생님 edge');
+  assert.ok(!/googleusercontent\\\.com\$\/\.test\(o\) \|\| o === 'https:\/\/app\.ownify\.co\.kr'/.test(TSRC), '⛔ edge 출처 정규식을 손으로 또 썼다');
+  assert.ok(/return '\.s\.' \+ ONF\.frame\.fp\(t\);/.test(TSRC) && !/5381/.test(TSRC), '선생님 rsWin');
+  for (const [v, a] of [['BOOK_OUT', "'out', 'onfOut', true, \\['onfOutFail', 'onfOutFailHome', 'onfOutColdMiss'\\]"], ['BOOK_LG', "'lg', 'onfThLg'"], ['BOOK_PH', "'phonepanel', 'onfThPhonePanel'"], ['BOOK_SW', "'swap', 'onfThSwap'"]])
+    assert.ok(new RegExp('^var ' + v + ' = !\\(window\\.ONF && ONF\\.frame\\) \\|\\| ONF\\.frame\\.sw\\(' + a + '\\);', 'm').test(TSRC), '선생님 ' + v);
+  assert.ok(/^var HWOUTV = \(window\.ONF && ONF\.frame \? ONF\.frame\.sw\('hwout', 'onf_hwout', HWOUT_DEF === '1', \['onfHwOutFail'\]\) : HWOUT_DEF === '1'\) \? '1' : '0';/m.test(TSRC), '선생님 HWOUTV');
+  const I = RD('index.html');
+  assert.ok(/var phoneOn = ONF\.frame\.sw\('phonepanel', 'onfPhonePanel'\);/.test(I) && /var swapOn = ONF\.frame\.sw\('swap', 'onfSwap'\);/.test(I) && /preKey = 'k' \+ ONF\.frame\.fp\(token\);/.test(I) && !/5381/.test(I), '학생 index.html');
+  assert.ok(!/5381/.test(SRC.replace(/function fp\(x\) \{[^\n]*/, '')), '⛔ onf-frame.js 에 지문 셈이 두 벌');
+});
+
 console.log('\n' + pass + '개 통과, ' + fail + '개 실패'); process.exit(fail ? 1 : 0);

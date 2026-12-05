@@ -1364,11 +1364,7 @@ window.addEventListener('message', function (ev) {
    ⛔ 「불러오는 중」 끝없음 0 — 어느 갈래든 시한 안에 판이 서거나 구글 판으로 넘어가고, 구글 판도 안 뜨면 종전 15초 ✕(hwLateX).
    켜기: 이 기기 ?hwout=1(Peter 기기 시험) → 넓히면 HWOUT_DEF '1'(켜기 커밋 하나) · 끄기 = ?hwout=0 또는 HWOUT_DEF '0'. */
 var HWOUT_DEF = '1', HWOUT_HELLO_MS = 4000, HWOUT_KNOCK_MS = 10000, hwOut = null;
-var HWOUTV = (function () {
-  var sw = null, kept = null;
-  try { sw = new URLSearchParams(location.search).get('hwout'); if (sw === '1' || sw === '0') { localStorage.setItem('onf_hwout', sw); if (sw === '1') localStorage.removeItem('onfHwOutFail'); } kept = localStorage.getItem('onf_hwout'); } catch (e) {}
-  return sw === '1' || sw === '0' ? sw : kept === '1' || kept === '0' ? kept : HWOUT_DEF;
-})();
+var HWOUTV = (window.ONF && ONF.frame ? ONF.frame.sw('hwout', 'onf_hwout', HWOUT_DEF === '1', ['onfHwOutFail']) : HWOUT_DEF === '1') ? '1' : '0';   // 🎚 읽는 손 한 벌 = onf-frame.js sw
 function hwOutUrl() { try { return new URL('../hwbook/', ONF.frame.OUT_BOOK).href; } catch (e) { return ''; } }   // 🛟 '../' — 전 판이면 /prev/hwbook/   // 정적 판 출처 = 교재·선생님 홈 정적 판과 같은 곳(onf-frame.js 상수)
 function hwOutQ() {
   try {   // ⛔ 무엇이 던져도 구글 판(지금 길)
@@ -1422,13 +1418,13 @@ function hwOutBack(me, why) {
    맨 위가 우리 칸(홈 칸·판 칸·과제 판 칸)일 때만 · 바닥이면 아무것도 안 한다. ask = 안쪽 노크 → edge-on 으로 답해야 안쪽이 켠다(옛 껍데기면 브라우저 그대로). */
 window.addEventListener('message', function (ev) {
   var d = ev && ev.data, o = String(ev && ev.origin), s;
-  if (!d || d.onf !== 'edge' || !(/^https:\/\/[^\/:]+\.googleusercontent\.com$/.test(o) || o === 'https://app.ownify.co.kr' || o === 'https://onf-app.pages.dev')) return;
+  if (!d || d.onf !== 'edge' || !(window.ONF && ONF.frame && ONF.frame.isAppOrigin(o))) return;   // 🔐 출처 = 학생 껍데기와 같은 자물쇠 한 벌(onf-frame.js isAppOrigin · 구글 판 + 정적 판 출처)
   if (!edgeOurs(ev.source)) return;   // 우리 액자 안에서 온 것만(같은 출처의 딴 창 · 팝업이 뒤로를 못 누르게 · 2026-10-31 전수 검수)
   if (d.op === 'ask') { try { ev.source.postMessage({ onf: 'edge-on' }, o); } catch (e) {} return; }
   s = histTop();
   if (d.op === 'back' && s && (s.onfHist || s.onfBook || s.onfHw)) { if (s.onfHw) history.back(); else histGo(1, true); }   // 👆 줄에 남은 칸이면 줄에서
 });
-function edgeOurs(w) { for (var i = 0; i < 8 && w; i++) { try { if (w.parent === window) return true; w = w.parent !== w ? w.parent : null; } catch (e) { return false; } } return false; }
+function edgeOurs(w) { return ONF.frame.inside(w); }   // 한 벌 = onf-frame.js inside(2026-12-06 · 학생 전체 화면 손과 같은 뜻)
 /* onf-edge:end */
 
 /* ═══ 📖 선생님 홈 옆 판(2026-10-12 Peter 「선생님 홈에서 교재를 열면 왜 새 창으로? 학생 홈처럼 창으로 열리고 전체 화면으로」) ═══
@@ -1459,28 +1455,13 @@ try { wideMq = window.matchMedia ? window.matchMedia(BOOK_WIDE_Q) : null; } catc
 /* 📱 「홈으로 나갈까요?」 칸을 껍데기가 판 보이기 전에 민다(학생 껍데기 opts.lg · histGuard 와 같다 · Peter 2026-10-24) — 주소 lg=1|0 이면 이 기기에 기억(onfThLg) · 없으면 켬 */
 /* 🌤 정적 교재 판 기기 스위치(밖으로 4-① 2026-10-28 · ⚠️ 쌍둥이: 학생 index.html 「밖으로 1」 out 줄) — 주소 out=0|1 이면 이 기기에 기억(onfOut · 학생 껍데기와 같은 출처라 같은 키 = 이 기기 전체) · 없으면 기억값 · 그것도 없으면 켬.
    out=0 = 이 기기는 늘 지금 길(아래 outOk — 미리·넘겨주기도) · out=1 은 그날 물러남 기억(onfOutFail · onfOutFailHome)도 지운다(한 번 물러난 기기를 그날 다시 시험하게). */
-var BOOK_OUT = (function () {
-  var v = null;
-  try { v = new URLSearchParams(location.search).get('out'); if (v === '1' || v === '0') { localStorage.setItem('onfOut', v); if (v === '1') { localStorage.removeItem('onfOutFail'); localStorage.removeItem('onfOutFailHome'); localStorage.removeItem('onfOutColdMiss'); } } else v = localStorage.getItem('onfOut'); } catch (e) {}
-  return v !== '0';
-})();
-var BOOK_LG = (function () {
-  var v = null;
-  try { v = new URLSearchParams(location.search).get('lg'); if (v === '1' || v === '0') localStorage.setItem('onfThLg', v); else v = localStorage.getItem('onfThLg'); } catch (e) {}
-  return v !== '0';
-})();
-var BOOK_PH = (function () {   // 📱 스위치 — 주소 phonepanel=1|0 이면 이 기기에 기억 · 없으면 기억값 · 그것도 없으면 켬
-  var v = null;
-  try { v = new URLSearchParams(location.search).get('phonepanel'); if (v === '1' || v === '0') localStorage.setItem('onfThPhonePanel', v); else v = localStorage.getItem('onfThPhonePanel'); } catch (e) {}
-  return v !== '0';
-})();
+/* 🎚 읽는 손 한 벌 = onf-frame.js sw(주소 → 기억 → 켬 · 2026-12-06) — onf-frame.js 를 못 받았으면 켬(종전 기본 · 본 스크립트가 여기서 안 죽게 — 로그인) */
+var BOOK_OUT = !(window.ONF && ONF.frame) || ONF.frame.sw('out', 'onfOut', true, ['onfOutFail', 'onfOutFailHome', 'onfOutColdMiss']);
+var BOOK_LG = !(window.ONF && ONF.frame) || ONF.frame.sw('lg', 'onfThLg');
+var BOOK_PH = !(window.ONF && ONF.frame) || ONF.frame.sw('phonepanel', 'onfThPhonePanel');   // 📱 스위치 — 주소 phonepanel=1|0 이면 이 기기에 기억 · 없으면 기억값 · 그것도 없으면 켬
 /* 📖 판 한 장 스위치(1d · 2026-10-16) — 주소 swap=1|0 이면 이 기기에 기억(선생님 키 onfThSwap) · 없으면 기억값 · 그것도 없으면 **켬**(2026-10-21 Peter 「너가 테스트 해보고 전체 켜줘」 — 라이브 A→B→A 처음 연 판도 받아 둔 값 12~20ms · 이 기기만 끄기 = swap=0).
    꺼져 있으면 아래 bookBoard 가 늘 null 이라 모든 길이 종전 그대로다(caps 에도 swap 칸이 없다). perf=1 이면 갈아 끼움 시간을 홈 속도표로(bookPerf). */
-var BOOK_SW = (function () {
-  var v = null;
-  try { v = new URLSearchParams(location.search).get('swap'); if (v === '1' || v === '0') localStorage.setItem('onfThSwap', v); else v = localStorage.getItem('onfThSwap'); } catch (e) {}
-  return v !== '0';
-})();
+var BOOK_SW = !(window.ONF && ONF.frame) || ONF.frame.sw('swap', 'onfThSwap');
 var BOOK_PERF = (function () { try { return new URLSearchParams(location.search).get('perf') === '1'; } catch (e) { return false; } })();
 var BOOK_SWAP_MS = 14000, bookSwapN = 0, BOOK_AGE_MS = 2 * 60 * 60 * 1000;   // 갈아 끼우기 답 시한(판의 맺음 8초와 받기 10초는 같이 돈다 + 여유 4초) · 번호(나중 것이 이긴다) · 판 나이(판 ONF_BOOK_AGE_MS 와 같다 · D3)
 function phone() { return !!(BOOK_PH && wideMq && !wideMq.matches); }
@@ -1842,11 +1823,10 @@ try { ONF.frame.rlLost(RS_KEY); } catch (e) {}   // 한 벌 = onf-frame.js rlLos
    열쇠 끝에 창 표지: 홈 = ''(종전 그대로) · 학생 창 = '.s.' + 학생 토큰 지문(토큰은 안 적는다 · Ownify 홈 thKeyOf 와 같은 뜻) · 과제 판·확장 창 = '.' + mode(교재 판을 못 연다 · 덮개도 없다). */
 function rsWin() {
   try {
-    var q = new URLSearchParams(location.search), md = q.get('mode') || '', t = q.get('t') || '', h = 5381, i;
+    var q = new URLSearchParams(location.search), md = q.get('mode') || '', t = q.get('t') || '';
     if (!md) return '';
     if (md !== 'student' || !/^[A-Za-z0-9_-]{1,40}$/.test(t)) return '.' + md.replace(/[^a-z]/g, '').slice(0, 8);
-    for (i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
-    return '.s.' + h.toString(36);
+    return '.s.' + ONF.frame.fp(t);   // 🔑 지문 한 벌(onf-frame.js fp · 학생 rsFp·preKey 와 같은 셈)
   } catch (e) { return ''; }
 }
 function rsWinMine() { var w = rsWin(); return w === '' || w.indexOf('.s.') === 0; }   // mount 때 되살리기·덮개를 타는 창(홈 · 주소로 연 학생 창)

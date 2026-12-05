@@ -55,8 +55,9 @@ function boot(store, opt) {
   };
   g.window = g; g.top = g; g.self = g; if (!g.URL) g.URL = URL;   // 교재 판 주소 거름(teacherBookSrc)이 쓴다
   Object.assign(g, opt.g || {});   // opt.g = 더 실을 전역(교재 판 = onf-api.js 의 ONF.api.EXEC)
+  vm.createContext(g);
   g.ONF = Object.assign({}, g.ONF || {}); g.ONF.frame = Object.assign(share(g), g.ONF.frame || {});   // 🧷 onf-frame.js 는 껍데기 머리에서 실린다 — 2차 공용 손만(나머지는 각 검사 흉내)
-  vm.createContext(g); vm.runInContext(SW + '\n' + main, g);
+  vm.runInContext(SW + '\n' + main, g);
   const app = els.app;
   const R = {
     g, ls, els, calls, created, pop() { (handlers.popstate || []).slice().forEach((h) => h({})); },

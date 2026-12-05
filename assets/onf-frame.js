@@ -128,6 +128,9 @@
     }
     return false;
   }
+  /* 🔐 이 창이 **우리 액자 아무것의** 후손인가(어느 액자인지는 안 따진다) — 사슬을 타고 올라가 부모가 이 창(맨 위 껍데기)이면 참 · 상한 8(위 _fromOurFrame 과 같다).
+     같은 출처의 딴 창(팝업)은 부모 사슬이 이 창에 안 닿는다. 학생 전체 화면 손 · 선생님 왼쪽 끝 쓸기(edgeOurs)가 같은 손 → ONF.frame.inside(2026-12-06) */
+  function inside(w) { for (var i = 0; i < 8 && w; i++) { try { if (w.parent === global) return true; if (w.parent === w) return false; w = w.parent; } catch (e) { return false; } } return false; }
 
   /* ═══ 🧷 두 껍데기 한 지붕 2차(2026-12-06) — 학생 mount 와 선생님 껍데기(teacher/index.html)가 글자까지 같게 두 벌로 갖고 있던 손 ═══
      여기 한 벌 → ONF.frame.theme · sab · bk 로 내보낸다(선생님 쪽 옛 이름은 얇은 별칭 — 검사가 그 이름을 문다). 상태는 테마 묻는 창 목록 하나뿐. */
@@ -156,6 +159,17 @@
     var el = d.createElement('div'), v = 0; el.style.cssText = 'position:fixed;left:0;bottom:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-bottom:env(safe-area-inset-bottom,0px)';
     try { d.body.appendChild(el); v = Math.round(parseFloat(gcs(el).paddingBottom) || 0); } catch (e) {} try { d.body.removeChild(el); } catch (e2) {}
     return v > 0 && v <= 60 ? v : 0;
+  }
+  /* 🔑 창 지문 해시 한 벌(djb2 · xor · 2026-12-06) — 학생 index.html 미리 판 열쇠(preKey 'k'+) · 판 기억 열쇠·토큰 지문(rsFp 'k'+) · 선생님 학생 창 열쇠(rsWin '.s.'+).
+     돌려주는 건 36진 글자만 — 앞머리(k · .s.)는 부른 쪽이 붙인다. ⛔ 셈을 바꾸면 이미 저장된 열쇠(sessionStorage·localStorage)를 못 찾는다 — 바꾸지 마라. */
+  function fp(x) { x = String(x); for (var i = 0, h = 5381; i < x.length; i++) h = ((h * 33) ^ x.charCodeAt(i)) >>> 0; return h.toString(36); }
+  /* 🎚 기기 스위치 읽기 한 손(2026-12-06) — 주소 p=1|0 이면 이 기기에 기억(key) · 없으면 기억값 · 그것도 없으면 def(빼면 켬).
+     1 로 켤 때 wipe(그날 물러남 기억 열쇠들)도 지운다(한 번 물러난 기기를 그날 다시 시험하게) · 저장소가 막힌 창이면 주소로 연 그 한 번만. → true = 켬.
+     ⛔ 열쇠는 부른 쪽 것 그대로 — 학생 onf* · 선생님 onfTh* 는 일부러 다르다(같은 기기에서 두 껍데기 스위치를 따로). 학생 index.html phonepanel·swap·out · 선생님 BOOK_OUT·LG·PH·SW·HWOUTV */
+  function sw(p, key, def, wipe) {
+    var v = null, ls = global.localStorage;
+    try { v = new URLSearchParams(global.location.search).get(p); if (v === '1' || v === '0') { ls.setItem(key, v); if (v === '1') (wipe || []).forEach(function (k) { ls.removeItem(k); }); } else v = ls.getItem(key); } catch (e) {}
+    return v === '1' || v === '0' ? v === '1' : def !== false;
   }
   /* 📖 판 판정 손(상태 없음) — 판 객체(p)·주소·말만 보고 답한다. 학생 mount 와 선생님 껍데기 판(onf-book)이 같은 뜻으로 쓴다 → ONF.frame.bk */
   var HIST_ID = /^[A-Za-z0-9]{1,40}$/;
@@ -1447,7 +1461,7 @@
     /* 🪟·🔐 창·학생마다(2026-11-11 Peter 「남은 것 하나도 빠짐없이」 · ⚠️ 쌍둥이: teacher/index.html rsWin · idNow) — 기억은 같은 탭 sessionStorage 라
        ① 같은 탭에서 다른 학생 링크로 넘어오면(토큰 바뀜 · 형제 둘 · 선생님이 링크 시험) 앞 학생이 연 교재가 새 학생 토큰으로 되살아났다 → 적을 때 토큰 지문(e)을 같이 · 다르거나 모르면 버린다(토큰은 안 적는다).
        ② 홈 ↔ 주소로 연 교재(짧은 주소 · ?fileId= · mode=…)를 같은 탭에서 오가면 한 열쇠를 나눠 써 서로의 판을 열었다 → 홈 아닌 창(opts.home === false)은 열쇠 끝에 그 주소 지문. */
-    function rsFp(x) { for (var i = 0, h = 5381; i < x.length; i++) h = ((h * 33) ^ x.charCodeAt(i)) >>> 0; return 'k' + h.toString(36); }
+    function rsFp(x) { return 'k' + fp(x); }   // 한 벌 = 위 fp
     var RS_KEY = 'onfOpenBook' + (opts.home === false ? '.w.' + rsFp(String((global.location && global.location.pathname + global.location.search) || '')) : ''), RS_MS = 12 * 3600 * 1000, RS_E = rsFp(String(opts.tok || ''));
     rlLost(RS_KEY);   // 🔭 위 rlLost — 판을 연 채 표시 없이 다시 떴나(선생님 껍데기와 한 벌)
     /* 홈 탭도 같다(Peter 2026-10-24 「탭을 고르고 새로고침하면 무조건 홈」) — 홈이 탭을 바꿀 때 homeTab 으로 알리면 이 탭에 적고, 다시 읽히면 홈의 첫 노크(bookHello)에 돌려준다.
@@ -1908,7 +1922,6 @@
     var doc = global.document, asked = [];
     if (!doc || typeof doc.addEventListener !== 'function' || typeof global.addEventListener !== 'function') return;   // 검사용 가짜 창
     function fsEl() { return doc.fullscreenElement || doc.webkitFullscreenElement || null; }
-    function inside(w) { for (var i = 0; i < 8 && w; i++) { try { if (w.parent === global) return true; if (w.parent === w) return false; w = w.parent; } catch (e) { return false; } } return false; }
     function tell() {
       var on = !!fsEl();
       asked.forEach(function (a) { try { a.win.postMessage({ onf: 'fsState', on: on }, a.origin); } catch (e) {} });
@@ -2088,10 +2101,9 @@
       return true;
     }
     function mhHwFail(b, why) { if (b.dead || b.drawn) return; b.dead = true; clearTimeout(b.tm); if (b.h) b.h(); monLog('monhost hw-' + why); if (b.fail) b.fail(why); }
-    function mhIn(w, el) { var t = el && el.contentWindow; for (var i = 0; i < 8 && w && t; i++) { if (w === t) return true; try { w = w.parent !== w ? w.parent : null; } catch (e) { return false; } } return false; }
     function mhMsg(ev) {
       var d = ev && ev.data, b = MH.hx, w = b && b.el.contentWindow;
-      if (d && d.onf === 'themeAsk' && isAppOrigin(ev.origin) && [MH.hx, MH.bk].some(function (x) { return x && mhIn(ev.source, x.el); })) {   // 🌙 겹 액자 판도 이 창 색(확장 창 색 = 내 화면 따라 · 처음 판과 같다)
+      if (d && d.onf === 'themeAsk' && isAppOrigin(ev.origin) && [MH.hx, MH.bk].some(function (x) { return x && _fromOurFrame(ev.source, x.el); })) {   // 🌙 겹 액자 판도 이 창 색(확장 창 색 = 내 화면 따라 · 처음 판과 같다)
         try { ev.source.postMessage({ onf: 'theme', v: themeNow() }, ev.origin); } catch (e) {}
         return;
       }
@@ -2154,7 +2166,7 @@
       global.addEventListener('message', function (ev) {
         var d = ev && ev.data; if (!covGo || !d || typeof d !== 'object' || !isAppOrigin(ev.origin)) return;
         if (d.onf !== 'bookHi' && d.onf !== 'outDrawn' && d.onf !== 'title') return;
-        if (![MH.bk, MH.hx].some(function (x) { return covVis(x) && mhIn(ev.source, x.el); })) return;
+        if (![MH.bk, MH.hx].some(function (x) { return covVis(x) && _fromOurFrame(ev.source, x.el); })) return;
         covSig = true; covTry();
       });
       var beat = function () { monPost(cov && !covGo ? { k: 'beat', key: myKey, cov: 1 } : { k: 'beat', key: myKey }); };   // cov = 로고에 덮여 있다 — 이 화면 판이 앞에 보이면 걷어 간다(갇힘 되살리기 · 2026-11-25)
@@ -2221,6 +2233,8 @@
     bk: { owner: bookOwner, ask: bookAsk, book: bookBook, mine: bookMine, can: bookCan, tabOf: bookTabOf, canView: bookCanView, cfOk: bookCfOk, opener: bookOpener, histSmall: histSmall, HIST_ID: HIST_ID },   // 📖 판 판정 손(상태 없음 · 2026-12-06 · 선생님 판도)
     /* 검사용으로만 낸다 — 순수 판정 함수라 창 없이 잴 수 있다. 화면 코드에서 부르지 마라. */
     _fromOurFrame: _fromOurFrame,
+    fp: fp, sw: sw,   // 🔑 창 지문 해시 · 🎚 기기 스위치 읽기(2026-12-06 · 학생 index.html·선생님 껍데기)
+    ours: _fromOurFrame, inside: inside,   // 🔐 출처 자물쇠 공개 이름(2026-12-06) — ours(창, 액자) = 그 액자 후손 · inside(창) = 우리 액자 아무것의 후손(선생님 edgeOurs)
     isAppOrigin: isAppOrigin };   // 🌤 onf-load.js 도 같은 자물쇠
 })(window);
 
