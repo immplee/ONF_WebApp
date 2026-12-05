@@ -1788,7 +1788,7 @@
     else mainExec();   // 🟠 hooks = 첫 화면 로고 로딩(index.html · onf-load.js) · 🔐 여러 계정 우회(위) — 못 열면 index.html 의 「불러오는 중」 자리에 안내 · 기억은 홈 액자만 정한다
     preEarly();   // 🚀 홈 요청이 먼저 나간 **뒤** — 홈이 더 중요하다(둘이 같이 받는다)
     /* 🔄 새 코드(위 verWatch) — 숨긴 판은 바로 내린다(bookRetire · 안 보낸 글이 있을 수 있어 지우지 않는다 · 30분 bookIdle 이 치운다 · 다음 열기는 새 판) · 돌아오면 당겨서 새로고침과 같은 길. */
-    verWatch('/index.html', function () { books.slice().forEach(function (p) { if (p.parked) bookRetire(p); }); }, function () { rsSaveNow(); global.location.reload(); });
+    verWatch('/index.html', function () { books.slice().forEach(function (p) { if (p.parked) bookRetire(p); }); }, function () { if (opts.home !== true || bookShown()) return false; rsSaveNow(); global.location.reload(); });   // 🏠 홈만 보일 때만(홈 튕김 지붕 2026-12-05 · 쌍둥이 teacher/index.html) — 판이 보이거나 주소로 연 교재 창이면 안 읽는다
     if (opts.bookSrc) rsBoot();   // 🔄 새로고침 전에 열려 있던 판을 그대로(위 rsBoot) — 미리 띄운 판이 같은 교재면 그 판을 보인다
     return { _books: books, _drop: bookDrop };   // 검사용으로만(test/book-panel.test.js 가 판 자격·back 을 본다) — 화면 코드에서 쓰지 마라
   }

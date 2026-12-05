@@ -324,6 +324,7 @@ function say(msg) { document.getElementById('why').textContent = msg || ''; }
    액자를 다시 열거나 다시 로그인하러 가는 자리마다 한 줄: Worker /clog [{k:'err', c:'reopen:<까닭>', d:기기 꼴}] — 라이브에서 어느 자리였는지 보인다.
    ⛔ 값(토큰·주소·이름)은 안 싣는다 · sendBeacon 만(떠나는 순간에도 간다 · 못 보내면 그만 · 화면 일은 안 바꾼다). Worker 주소 = onf-frame.js 상수(ONF.frame.WORKER). */
 function reopenLog(why) {
+  rlMark();   // 🔭 아래 rlLost — 우리가 부른 다시 읽기는 「기록 없는 다시 읽힘」으로 안 센다
   try {
     var w = window.ONF && ONF.frame && ONF.frame.WORKER, v = navigator, u = v.userAgent || '';
     if (!w || !v.sendBeacon || !/^[a-z0-9-]{1,30}$/.test(why)) return;
@@ -355,7 +356,10 @@ function mount() {
   mounted = true;
   /* 🔄 새 코드(onf-frame.js verWatch · 2026-11-14) — 숨긴 교재 판은 바로 내리고(bookRetire) 미리 띄운 과제 판은 닫는다(hwClose) · 30초 넘게 숨었다 돌아오면 당겨서 새로고침과 같은 길(rsSave → reload).
      ⚠️ 쌍둥이: 학생 assets/onf-frame.js mount 의 verWatch 줄. onf-frame.js 를 못 받았으면 종전 그대로. */
-  if (window.ONF && ONF.frame && ONF.frame.verWatch) ONF.frame.verWatch('/teacher/', function () { books.slice().forEach(function (p) { if (p.parked) bookRetire(p); }); if (hwBox && hwWarmOn) hwClose(); }, function () { if (!tOutLive()) return false; var rv = bookShown(); if (rv) rsSave(rv); location.reload(); });   // ⛔ 정적 선생님 홈(입장권 tch. 저장)이 떠 있을 때만 — 구글 길(물러난 날)은 다시 읽으면 구글 로그인에서 멈출 수 있다(2026-11-14 검토)
+  /* 🏠 홈 튕김 지붕(2026-12-05 Peter 「화면 확장·리콜링 카드 중에 갑자기 홈화면으로」 · clog 12-05 아이패드 reopen:ver 8번) — 다시 읽기는 **홈만 보일 때만**.
+     교재·과제 판이 떠 있거나 홈 아닌 창(주소로 연 과제 판·확장 창 등)이면 안 읽는다(false — 다음에 홈에서 돌아올 때 다시 본다). 판 안 상태(확장 연결·카드·피드백·준비…)를
+     판마다 「바쁨」으로 하나씩 등록하던 길(onfBusyChecks)은 빠뜨린 상태마다 또 튕겼다 → 판이 보이면 통째로 안 읽는다. 새 판 코드는 숨긴 판 내리기(onNew)·다음 열기로 들어간다. */
+  if (window.ONF && ONF.frame && ONF.frame.verWatch) ONF.frame.verWatch('/teacher/', function () { books.slice().forEach(function (p) { if (p.parked) bookRetire(p); }); if (hwBox && hwWarmOn) hwClose(); }, function () { if (!tOutLive() || !rsWinMine() || bookShown() || (hwBox && !hwWarmOn)) return false; rlMark(); location.reload(); });   // ⛔ 정적 선생님 홈(입장권 tch. 저장)이 떠 있을 때만 — 구글 길(물러난 날)은 다시 읽으면 구글 로그인에서 멈출 수 있다(2026-11-14 검토)
   document.getElementById('lock').hidden = true;
   /* ⛔ 잠금화면을 치우는 **그 순간**부터 표시가 있어야 한다. 종전엔 여기부터 화면에 아무것도
      없었고(#why 는 #lock 안이라 같이 숨는다), 「3초」와 「영영」이 같은 흰 종이였다. */
@@ -1878,6 +1882,23 @@ function bookOpen(href, left, m, r, home, cf, out) {   // cf = 📖 ☁️ 홈�
 /* 🔄 새로고침 = 열린 창 그대로(Peter 2026-10-24 · ⚠️ 쌍둥이: 학생 assets/onf-frame.js rsSave·rsBoot) — 보이는 판의 연 주소·자리·교재가 알린 상태(bookState)를 이 탭에만(sessionStorage) ·
    다시 읽히면 홈이 처음 노크할 때(bookHello — 로그인이 끝나 홈이 뜬 뒤) 그 주소로 다시 열고 교재 노크 때 bookRestore · 닫으면 지운다 · 12시간 넘은 기억은 버린다 */
 var RS_KEY = 'onfThOpenBook' + rsWin(), RS_MS = 12 * 3600 * 1000, rsBooted = false;
+/* 🔭 기록 없이 다시 읽힘(2026-12-05 Peter 「화면 확장 누르니 갑자기 홈화면」 · clog 12-05 15:39 아이패드 tbook out n1 = 이 껍데기가 처음부터 다시 떴는데 reopen:* 줄이 없다) —
+   이 껍데기가 스스로 다시 읽는 자리는 전부 reopenLog·verWatch(reopen:ver)를 거친다(rlMark). 그런데 판을 연 채(RS_KEY 남음) 표시 없이 다시 떴다 = 브라우저가 다시 읽었다
+   (아이패드 메모리 부족으로 페이지를 죽였다 살림 · 사람이 ⟳). 한 줄: reopen:lost-<n 새로 열기|r 다시 읽기|b 뒤로·앞으로>-<a 홈 화면 앱|t 브라우저 탭> · 값 없음.
+   ⚠️ 홈 화면 앱엔 ⟳ 단추가 없다 — lost-r-a 면 사람 손이 아니라 브라우저 몫이다. */
+var RL_KEY = 'onfRlAt';
+function rlMark() { try { sessionStorage.setItem(RL_KEY, String(Date.now())); } catch (e) {} }
+(function rlLost() {
+  try {
+    var at = Number(sessionStorage.getItem(RL_KEY)) || 0, had = !!sessionStorage.getItem(RS_KEY), n = '', app;
+    sessionStorage.removeItem(RL_KEY);
+    if (!had || Date.now() - at < 15000) return;   // 판 없이 홈만 · 우리가 방금 부른 다시 읽기
+    try { n = performance.getEntriesByType('navigation')[0].type; } catch (e) {}
+    app = !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
+    reopenLog('lost-' + (n === 'reload' ? 'r' : n === 'back_forward' ? 'b' : 'n') + '-' + (app ? 'a' : 't'));
+    sessionStorage.removeItem(RL_KEY);   // 위 reopenLog 가 찍은 표시 — 이건 다시 읽기가 아니다
+  } catch (e) {}
+})();
 /* 🪟 창마다 열쇠(2026-11-11 Peter 「남은 것 하나도 빠짐없이」) — 기억은 같은 탭 sessionStorage 라 홈 → 주소로 연 학생 창(?mode=student&t=…)을 같은 탭에서 오가면
    한 열쇠를 나눠 썼다(학생 창이 홈 판을 열고 · 홈이 학생 창 판을 열었다) → 그래서 학생 창은 mount 때 되살리기·덮개를 안 탔다(노크 때 홈 기억을 열었다).
    열쇠 끝에 창 표지: 홈 = ''(종전 그대로) · 학생 창 = '.s.' + 학생 토큰 지문(토큰은 안 적는다 · Ownify 홈 thKeyOf 와 같은 뜻) · 과제 판·확장 창 = '.' + mode(교재 판을 못 연다 · 덮개도 없다). */
