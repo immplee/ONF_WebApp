@@ -109,17 +109,6 @@ t('🧱 껍데기는 안 움직인다(2026-12-05 지붕 still) — 표식 · 굴
   s.o.app.hidden = true; s.scroll({ Y: 30, O: 30 }); s.flush();
   assert.strictEqual(s.snaps.length, 2, '⛔ 로그인 화면(액자 숨음)을 못 굴리게 했다');
 });
-t('🔁 다른 탭에서 돌아오면 튕김 끔을 다시 건다(2026-12-05 vsnap s658) — 표식을 뗐다가 두 장 뒤 다시 · 숨은 채면 안 건드림', () => {
-  const s = setup({ L: 1024, I: 892, V: 892, app: { hidden: false } }); s.g.ONF.frame.still();
-  for (const k of ['visibilitychange', 'pageshow', 'focus']) {
-    s.timers.length = 0; s.fire(k);
-    assert.strictEqual(s.cls.has('onf-still'), false, '⛔ ' + k + ': 표식을 안 뗐다(웹킷이 튕김 끔을 다시 안 보낸다)');
-    s.flush(); assert.strictEqual(s.cls.has('onf-still'), false, '⛔ ' + k + ': 한 장 만에 다시 달았다(같은 그림 안에서 바뀌면 안 보낸다)');
-    s.flush(); assert.strictEqual(s.cls.has('onf-still'), true, '⛔ ' + k + ': 다시 안 달았다(튕김 켬으로 남는다)');
-  }
-  s.doc.hidden = true; s.fire('visibilitychange');
-  assert.strictEqual(s.cls.has('onf-still'), true, '⛔ 숨는 중에 표식을 뗐다');
-});
 t('🧱 두 껍데기가 같은 지붕을 부른다 · 튕김 끔 CSS 는 표식 하나', () => {
   const css = fs.readFileSync(path.join(ROOT, 'assets', 'onf-ui.css'), 'utf8'), th = fs.readFileSync(path.join(ROOT, 'teacher', 'index.html'), 'utf8');
   assert.match(css, /html\.onf-still \{ overscroll-behavior: none; \}/, '⛔ 튕김 끔 규칙이 없다');

@@ -378,7 +378,10 @@
        ① 고무줄 튕김 — 홈 속 굴림이 끝에 닿은 뒤 더 밀면 껍데기째 튕겨 액자가 261px 올라감(갈색 띠 · 녹화 16:21) → 튕김 끔(html.onf-still · onf-ui.css)
        ② 진짜 굴림 — 배치 창(1024)이 보이는 창(892)보다 커서 그 틈만큼 껍데기가 굴러감(clog vgap 학생 s17 · 선생님 s24) → 튕김 끔으로는 안 막힌다 →
           굴림이 멈추면(0.15초 조용) 제자리(0)로. ⛔ 키보드가 뜬 동안(iOS 가 칸을 보이려 일부러 민다)·핀치 중·액자가 숨은 동안(선생님 로그인 화면)은 안 건드린다.
-       부르는 곳 = 두 껍데기(학생 mount · 선생님 teacher/index.html mount)만 — 같은 파일을 쓰는 보통 문서(hw.html·dict.html)는 굴러야 하니 안 부른다. */
+       부르는 곳 = 두 껍데기(학생 mount · 선생님 teacher/index.html mount)만 — 같은 파일을 쓰는 보통 문서(hw.html·dict.html)는 굴러야 하니 안 부른다.
+       ⚠️ 「홈이 통째로 끌려 올라감」(vsnap s658·s730)의 진짜 길은 ③ — 액자 문서가 **아예 안 구르면**(한 화면 홈) iOS 가 그 끌기를 껍데기로 넘기고,
+          크롬 iOS 는 맨 바깥의 overscroll-behavior 를 무시한다. 그래서 막는 곳은 여기가 아니라 액자 안(Ownify ONF_Shell_Js 🧱 · #1546·#1550: 액자 문서 늘 2px 구름).
+          여기는 넘어왔을 때 제자리 되돌리기 + vsnap 기록만(다시 오면 액자 쪽 구멍). 종전 「탭 돌아올 때 튕김 끔 다시 걸기」(#147)는 그 추정이 틀려 걷었다. */
   var stillOn = false, stillLogs = 0;
   function still() {
     try {
@@ -404,18 +407,6 @@
         } catch (e) {}
       };
       var on = function () { if (t) global.clearTimeout(t); t = global.setTimeout(back, 150); };
-      /* 🔁 다른 탭·앱에서 돌아오면 튕김 끔을 다시 건다(2026-12-05 Peter 「다른 데 들어갔다가 홈에 오면 잠깐 아래로 무한히 스크롤」 · 녹화 16:44 ·
-           clog vsnap s658 = 892 문서가 658px 끌림 = 튕김). 크롬 iOS 는 탭이 다시 보일 때 화면 굴림 설정(튕김)을 제 것으로 되돌리는데 웹킷은 CSS 값이
-           안 바뀌었으니 「튕김 끔」을 다시 안 보낸다 → 표식을 뗐다(한 장 그림) 다시 달아 웹킷이 새로 보내게 한다. 그 사이 두 장은 종전 그대로(튕김 켬). */
-      var raf = function (f) { if (global.requestAnimationFrame) global.requestAnimationFrame(f); else global.setTimeout(f, 16); };
-      var again = function () {
-        try {
-          if (doc.hidden) return;
-          root.classList.remove('onf-still'); void root.offsetHeight;
-          raf(function () { raf(function () { root.classList.add('onf-still'); }); });
-        } catch (e) {}
-      };
-      doc.addEventListener('visibilitychange', again); global.addEventListener('pageshow', again); global.addEventListener('focus', again);
       global.addEventListener('scroll', on, { passive: true });
       if (vv) { vv.addEventListener('scroll', on); vv.addEventListener('resize', on); }   // resize = 키보드를 접은 뒤 남은 굴림도
     } catch (e) {}
