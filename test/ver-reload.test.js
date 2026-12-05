@@ -133,7 +133,7 @@ function wire(src, re, extra) {
   const books = [P('a', true), P('b', false), P('c', true)];
   const g = Object.assign({ books, log, got: null, location: { reload: () => log.push('reload') },
     bookRetire: (p) => { log.push('retire ' + p.n); books.splice(books.indexOf(p), 1); },   // 진짜 bookRetire 는 판을 지울 수도 있다(bookPark → bookDrop) — 목록을 바꿔도 다 돈다
-    bookShown: () => books.find((p) => !p.parked) || null, rsSave: (p) => log.push('rsSave ' + p.n), rsSaveNow: () => log.push('rsSaveNow') }, extra || {});
+    bookShown: () => books.find((p) => !p.parked) || null, rsWinMine: () => true, rlMark: () => log.push('mark'), rsSave: (p) => log.push('rsSave ' + p.n), rsSaveNow: () => log.push('rsSaveNow') }, extra || {});
   g.window = g; g.global = g;
   g.verWatch = (page, a, b) => { g.got = { page, a, b }; };
   g.ONF = { frame: { verWatch: g.verWatch } };
@@ -142,24 +142,54 @@ function wire(src, re, extra) {
   return g;
 }
 console.log('[🔄 배선 — 학생 mount · 선생님 mount]');
-t('학생 mount — 숨긴 판만 bookRetire(보이는 판 그대로) · 돌아오면 rsSaveNow → reload · 페이지 = /index.html', async () => {
+t('학생 mount — 숨긴 판만 bookRetire(보이는 판 그대로) · 돌아오면 홈만 보일 때만 rsSaveNow → reload(판이 보이면·홈 아닌 창이면 안 읽음 = 홈 튕김 지붕) · 페이지 = /index.html', async () => {
   const mi = FSRC.indexOf('  function mount(frameEl, src, opts) {'), me = FSRC.indexOf('return { _books: books, _drop: bookDrop };');
-  const g = wire(FSRC.slice(mi, me), /verWatch\('\/index\.html'[^\n]*\n/);
+  const g = wire(FSRC.slice(mi, me), /verWatch\('\/index\.html'[^\n]*\n/, { opts: { home: true } });
   assert.strictEqual(g.got.page, '/index.html');
   g.got.a(); assert.deepStrictEqual(g.log, ['retire a', 'retire c'], '⛔ 내린 판: ' + g.log.join());
-  g.log.length = 0; g.got.b(); assert.deepStrictEqual(g.log, ['rsSaveNow', 'reload'], '⛔ 다시 읽기 차례: ' + g.log.join());
+  g.log.length = 0; assert.strictEqual(g.got.b(), false, '⛔ 판이 보이는데 다시 읽으려 했다'); assert.deepStrictEqual(g.log, [], '⛔ 판이 보이는데 다시 읽었다(홈 튕김 · 2026-12-05): ' + g.log.join());
+  g.books.forEach((p) => { p.parked = true; }); g.got.b(); assert.deepStrictEqual(g.log, ['rsSaveNow', 'reload'], '⛔ 홈만 보일 땐 다시 읽어야: ' + g.log.join());
+  const g2 = wire(FSRC.slice(mi, me), /verWatch\('\/index\.html'[^\n]*\n/, { opts: { home: false } });
+  g2.books.forEach((p) => { p.parked = true; }); assert.strictEqual(g2.got.b(), false, '⛔ 주소로 연 교재 창(홈 아님)을 다시 읽었다'); assert.deepStrictEqual(g2.log, []);
 });
-t('선생님 mount — 숨긴 판만 bookRetire · 미리 띄운(숨긴) 과제 판만 hwClose · 보이는 과제 판은 그대로 · 돌아오면 보이는 판 rsSave → reload · 페이지 = /teacher/', async () => {
+t('선생님 mount — 숨긴 판만 bookRetire · 미리 띄운(숨긴) 과제 판만 hwClose · 보이는 과제 판은 그대로 · 돌아오면 홈만 보일 때만 reload(교재·과제 판이 보이면 안 읽음 = 홈 튕김 지붕) · 페이지 = /teacher/', async () => {
   const mi = TSRC.indexOf('function mount() {'), me = TSRC.indexOf('\n}\n', mi);
   const re = /if \(window\.ONF && ONF\.frame && ONF\.frame\.verWatch\) ONF\.frame\.verWatch\([^\n]*\n/;
   let g = wire(TSRC.slice(mi, me), re, { hwBox: {}, hwWarmOn: true, hwClose: () => g.log.push('hwClose'), tOutLive: () => 'https://app.ownify.co.kr' });
   assert.strictEqual(g.got.page, '/teacher/');
   g.got.a(); assert.deepStrictEqual(g.log, ['retire a', 'retire c', 'hwClose'], '⛔ 내린 것: ' + g.log.join());
-  g.log.length = 0; g.got.b(); assert.deepStrictEqual(g.log, ['rsSave b', 'reload'], '⛔ 다시 읽기 차례: ' + g.log.join());
+  g.log.length = 0; assert.strictEqual(g.got.b(), false, '⛔ 교재가 보이는데 다시 읽으려 했다'); assert.deepStrictEqual(g.log, [], '⛔ 교재가 보이는데 다시 읽었다(홈 튕김 · 2026-12-05): ' + g.log.join());
+  g.books.forEach((p) => { p.parked = true; }); g.got.b(); assert.deepStrictEqual(g.log, ['mark', 'reload'], '⛔ 홈만 보일 땐 표시(rlMark) 뒤 다시 읽어야: ' + g.log.join());
   g = wire(TSRC.slice(mi, me), re, { hwBox: {}, hwWarmOn: false, hwClose: () => g.log.push('hwClose'), tOutLive: () => 'https://app.ownify.co.kr' });
   g.got.a(); assert.ok(g.log.indexOf('hwClose') < 0, '⛔ 보이는 과제 판을 닫았다');
+  g.books.forEach((p) => { p.parked = true; }); g.log.length = 0; assert.strictEqual(g.got.b(), false, '⛔ 과제 판이 보이는데 다시 읽으려 했다'); assert.deepStrictEqual(g.log, [], '⛔ 과제 판이 보이는데 다시 읽었다');
+  g = wire(TSRC.slice(mi, me), re, { hwBox: null, hwWarmOn: false, hwClose() {}, rsWinMine: () => false, tOutLive: () => 'https://app.ownify.co.kr' });
+  g.books.forEach((p) => { p.parked = true; }); assert.strictEqual(g.got.b(), false, '⛔ 홈 아닌 창(주소로 연 과제 판 등)을 다시 읽었다'); assert.deepStrictEqual(g.log, []);
   g = wire(TSRC.slice(mi, me), re, { hwBox: {}, hwWarmOn: false, hwClose() {}, tOutLive: () => '' });
   assert.strictEqual(g.got.b(), false, '⛔ 안 읽었으면 false 를 돌려야 한다(헛 reopen:ver 기록)'); assert.deepStrictEqual(g.log, [], '⛔ 정적 선생님 홈이 아닌데(구글 길 · 다시 읽으면 로그인에서 멈출 수 있다) 다시 읽었다');
+});
+
+console.log('[🔭 기록 없이 다시 읽힘 — 선생님 껍데기 rlLost]');
+/** RL_KEY·rlMark·rlLost 줄만 꺼내 가짜 저장소·navigation 꼴로 돌린다 — 무엇을 reopenLog 하나 */
+function lost(o) {
+  const a = TSRC.indexOf("var RL_KEY = 'onfRlAt';"), b = TSRC.indexOf('})();', TSRC.indexOf('(function rlLost() {')) + 5;
+  assert.ok(a > 0 && b > a, '⛔ rlLost 줄을 못 찾았다');
+  const ss = Object.assign({}, o.ss), logs = [];
+  const g = { RS_KEY: 'onfThOpenBook', Date: { now: () => 1e12 }, Number, String,
+    sessionStorage: { getItem: (k) => (k in ss ? ss[k] : null), setItem: (k, v) => { ss[k] = String(v); }, removeItem: (k) => { delete ss[k]; } },
+    performance: { getEntriesByType: () => [{ type: o.nav }] }, navigator: { standalone: !!o.app }, matchMedia: () => ({ matches: false }) };
+  g.window = g; g.reopenLog = (w) => { logs.push(w); g.rlMark(); };
+  vm.createContext(g); vm.runInContext(TSRC.slice(a, b), g);
+  return { logs, ss };
+}
+t('판을 연 채(RS 남음) 표시 없이 다시 떴다 = reopen:lost-<꼴>-<앱|탭> 한 줄 · 우리가 15초 안에 부른 다시 읽기·판 없는 홈은 안 센다 · 표시는 남기지 않는다', () => {
+  let r = lost({ ss: { onfThOpenBook: '{}' }, nav: 'reload', app: true });
+  assert.deepStrictEqual(r.logs, ['lost-r-a'], '⛔ 홈 화면 앱 다시 읽힘: ' + r.logs); assert.ok(!('onfRlAt' in r.ss), '⛔ 표시가 남았다(다음 다시 읽힘을 가린다)');
+  assert.deepStrictEqual(lost({ ss: { onfThOpenBook: '{}' }, nav: 'navigate' }).logs, ['lost-n-t']);
+  assert.deepStrictEqual(lost({ ss: { onfThOpenBook: '{}' }, nav: 'back_forward' }).logs, ['lost-b-t']);
+  assert.deepStrictEqual(lost({ ss: { onfThOpenBook: '{}', onfRlAt: String(1e12 - 3000) }, nav: 'reload' }).logs, [], '⛔ 우리가 부른 다시 읽기를 셌다');
+  assert.deepStrictEqual(lost({ ss: { onfThOpenBook: '{}', onfRlAt: String(1e12 - 60000) }, nav: 'reload' }).logs, ['lost-r-t'], '⛔ 낡은 표시가 다시 읽힘을 가렸다');
+  assert.deepStrictEqual(lost({ ss: {}, nav: 'reload' }).logs, [], '⛔ 판 없는 홈 다시 읽기를 셌다');
 });
 
 (async () => {
