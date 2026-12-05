@@ -54,7 +54,7 @@ function setup(o) {
     clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].on = false; } };
   vm.createContext(g);
   g.window = g; g.URL = URL; g.localStorage = o.ls || LSf(); g.innerWidth = 1440;
-  g.T = 1.7e12; g.Date = { now: () => g.T }; g.sessionStorage = o.ss || LSf();
+  g.T = 1.7e12; g.Date = { now: () => g.T }; g.atob = (x) => Buffer.from(x, "base64").toString("binary"); g.sessionStorage = o.ss || LSf();
   g.navigator = { userAgent: 'node' }; g.history = { state: null, replaceState() {}, pushState() {} };
   g.console = { info() {}, warn() {}, log() {} };
   const root = { attrs: {}, setAttribute(k, v) { root.attrs[k] = v; } };
@@ -1019,6 +1019,30 @@ ta('S4x 확장 창 첫 판 선생님 보기 교재 → 정적 /book/ · outBoot 
   s.send({ onf: 'outFail', why: 'bad_arg' }, s.homeWin, OUT_O);
   assert.strictEqual(s.frameEl.src, XS, '⛔ outFail 인데 지금 길로 안 물러났다');
   for (const src of [XS.replace('&ext=1', ''), XS + '&embed=1']) { const o = wsetup({ src }); assert.strictEqual(o.frameEl.src, src, '⛔ 지금 길이어야: ' + src); }
+});
+/* 🔑 확장 창 사본 열쇠(Peter 2026-12-05 「확장 창 새로 고침·불러올 때 너무 오래」 — 아이패드 clog open br nocf) — 선생님 창이 정적 판을 cf 로 열면 교재별로 담고(onfCfKeep) ·
+   확장 창 첫 판이 그 교재 열쇠 + 주소 회차로 outBoot cf 를 싣는다(Worker boot) · 기한 지난(1분 안 포함)·다른 교재·꼴 틀린 값이면 cf null(종전 다리) */
+ta('S4y 확장 창 첫 판 = 선생님 창이 담아 둔 그 교재 열쇠(cf) · 회차는 주소 것 · 기한 지남·다른 교재 → null', async () => {
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const KT = (e) => 'v1.' + b64({ f: 'FILE_ID_0123456789', r: 't', w: 'T:Nova', e }) + '.c2lnc2lnc2lnc2ln';
+  const XS = 'https://script.google.com/x/exec?t=TOK&mode=share&fileId=FILE_ID_0123456789&sheetName=E3&ttok=TT&ext=1';
+  const now = Math.floor(1.7e12 / 1000);
+  // ① 선생님 창 쪽 — outOpen 이 cf 를 담는다
+  const a = wsetup({ src: XS });
+  a.g.ONF.frame.outOpen({ setAttribute() {}, style: {} }, XS, { f: 'FILE_ID_0123456789', s: 'E1', k: KT(now + 3600) }, '', () => {});
+  const kept = JSON.parse(a.g.localStorage.m.onfCfKeep || 'null');
+  assert.ok(kept && kept.FILE_ID_0123456789 && kept.FILE_ID_0123456789.k === KT(now + 3600), '⛔ outOpen 이 cf 를 안 담았다: ' + a.g.localStorage.m.onfCfKeep);
+  // ② 확장 창 — 담긴 열쇠로 cf
+  const s = wsetup({ src: XS, ls: UL({ onfCfKeep: JSON.stringify(kept) }) });
+  assert.strictEqual(s.frameEl.src, OUT_BOOK);
+  s.send({ onf: 'outHello' }, s.homeWin, OUT_O);
+  assert.deepStrictEqual(boots(s.homeWin), [[{ onf: 'outBoot', tok: '', src: XS, cf: { f: 'FILE_ID_0123456789', s: 'E3', k: KT(now + 3600) } }, OUT_O]], '⛔ 확장 창이 담긴 열쇠를 안 실었다(회차 = 주소 E3)');
+  // ③ 기한 30초 남음 · 다른 교재 → cf null
+  for (const [nm, m] of [['기한 임박', { FILE_ID_0123456789: { k: KT(now + 30), at: 1 } }], ['다른 교재', { OTHER_FILE_0123456: { k: KT(now + 3600), at: 1 } }], ['꼴 틀림', { FILE_ID_0123456789: { k: 'nope', at: 1 } }]]) {
+    const x = wsetup({ src: XS, ls: UL({ onfCfKeep: JSON.stringify(m) }) });
+    x.send({ onf: 'outHello' }, x.homeWin, OUT_O);
+    assert.strictEqual(boots(x.homeWin)[0][0].cf, null, '⛔ ' + nm + ' 인데 cf 를 실었다');
+  }
 });
 /* 🧑🏻‍🏫 선생님이 교재를 주소로 바로(봇 링크·새 탭) 연 창의 ☰ 「⭐ 내 문장」(2026-11-20 Peter 「둘 다 고쳐」) — 맨 위 창이 선생님 보기 내 문장 주소(ttok·tas·tsg)로 이 껍데기에 온다.
    종전: ttok 이면 다 걸러 늘 구글 판(7~12초) → 이름 서명(tsg 43자+)이 실렸으면 학생 첫 판과 같은 정적 /mine/(사본 먼저 읽기만 · 다리가 자격 판정 · 틀리면 outFail → 지금 길).

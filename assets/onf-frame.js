@@ -595,8 +595,32 @@
   /* 🖥️ 확장 창 교재도 정적 판(Peter 2026-12-05 「확장 창이 뜨는 속도가 너무 느려 반 이상 줄여」 — 아이패드 clog: 확장 창 교재는 늘 구글 판(bkgas) ·
      같은 교재를 선생님 창은 정적 판으로 연다(teacher/index.html bookMake outWant → outOpen · tok '')). 선생님 보기 교재(mode=share + ttok) = 같은 손 outOpen —
      판 다리가 구글 doGet 과 같은 판정(틀리면 outFail → 같은 액자에 지금 길 + 물러남 기억 'book'). 덤: 선생님 판과 같은 출처라 직통(BroadcastChannel onf-ext)이 바로 닿는다. */
+  /* 🔑 확장 창 사본 열쇠(Peter 2026-12-05 「확장 창 새로 고침·불러올 때 너무 오래 — 바로바로」) — 아이패드 clog: 확장 창 정적 판은 늘 open br nocf
+     (열쇠 cf 없이 열려 Worker boot 를 못 묻고 구글 다리로만 받았다 · 선생님 창은 같은 교재를 홈이 준 cf 로 Worker 에서). 입장권 k 는 그 교재(f)·기한(e)에만 묶이고 회차엔 안 묶인다(Worker ink.js ticket).
+     → 정적 판을 cf 와 함께 열거나 갈아 끼울 때마다 이 출처 기기 저장소에 교재별로 담고(cfKeep) · 확장 창 첫 판(아래 extTchBook 갈래)이 그 교재 것을 꺼내 회차만 주소 것으로(cfKept).
+     같은 출처(class.ownify.co.kr — 확장 창도 vercel 307 · #143)라 같은 저장소다. ⛔ 기한 지난 열쇠·꼴 틀린 값은 안 쓴다(없으면 종전 그대로 다리) · 최근 20 교재만. */
+  var CF_KEEP = 'onfCfKeep', CF_KEEP_N = 20;
+  function cfExp(k) { try { var p = String(k).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); return Number(JSON.parse(global.atob(p + '==='.slice((p.length + 3) % 4))).e) || 0; } catch (e) { return 0; } }
+  function cfKeep(cf) {
+    try {
+      if (!cf || typeof cf.f !== 'string' || typeof cf.k !== 'string' || !/^[A-Za-z0-9_-]{10,200}$/.test(cf.f) || !/^v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(cf.k) || cf.k.length > 700) return;
+      var m = JSON.parse(global.localStorage.getItem(CF_KEEP) || '{}') || {}, now = Date.now(), ks;
+      m[cf.f] = { k: cf.k, at: now };
+      ks = Object.keys(m).filter(function (f) { return m[f] && cfExp(m[f].k) * 1000 > now; }).sort(function (a, b) { return m[b].at - m[a].at; }).slice(0, CF_KEEP_N);
+      var o = {}; ks.forEach(function (f) { o[f] = m[f]; });
+      global.localStorage.setItem(CF_KEEP, JSON.stringify(o));
+    } catch (e) {}
+  }
+  function cfKept(src) {
+    try {
+      var q = new URL(String(src)).searchParams, f = q.get('fileId') || '', s = q.get('sheetName') || '', m = JSON.parse(global.localStorage.getItem(CF_KEEP) || '{}') || {}, x = m[f];
+      if (!x || typeof x.k !== 'string' || !(cfExp(x.k) * 1000 > Date.now() + 60000) || s.length < 1 || s.length > 100) return null;   // 1분 넘게 남은 열쇠만(여는 동안 지나지 않게)
+      return { f: f, s: s, k: x.k };
+    } catch (e) { return null; }
+  }
   function extTchBook(src) { return /[?&]mode=share(&|$)/.test(src) && !/[?&]embed=1(&|$)/.test(src) && /[?&]ttok=[^&]/.test(src) && /[?&]ext=1(&|$)/.test(src); }
   function outOpen(el, u, cf, tok, onBack) {
+    cfKeep(cf);   // 🔑 위 확장 창 사본 열쇠
     try { global.localStorage.setItem('onfOutUsed', String(Date.now())); } catch (eU) {}
     var cur, h = { stop: function () { cur.stop(); }, stuck: function () { return cur.stuck(); } };   // 🛟 전 판으로 다시 열어도 부른 쪽 손잡이 하나(stop 이 지금 판을 멈춘다)
     (function go() {
@@ -1829,7 +1853,8 @@
     else if (bookMine(src) && outOk(src)) mainMine();   // ⭐ 위 mainMine — 교재 주소가 아니라 whoQ 는 null
     else if (extTchBook(src) && outOk(src)) {   // 🖥️ 확장 창 첫 판 = 선생님 보기 교재(ttok)도 정적 /book/(아래 extTchBook)
       mainOut = true; flushStop();
-      outOpen(frameEl, src, null, '', function () { mainOut = false; appWin = null; histWin = null; histOrigin = ''; mainExec(); });
+      var xcf = cfKept(src);   // 🔑 위 확장 창 사본 열쇠 — 선생님 창이 담아 둔 그 교재 열쇠로 Worker 에서(없으면 종전 다리 · 판이 bk:boot:nocf 를 남긴다)
+      outOpen(frameEl, src, xcf, '', function () { mainOut = false; appWin = null; histWin = null; histOrigin = ''; mainExec(); });
     }
     else if (wq) (bookCfFor(src, null, wq) || Promise.resolve(null)).then(function (cf) {   // 📖 판 사본 힌트와 한 지붕(bookCfFor)
       if (!cf) { gpSh('book', 'nocf'); return mainExec(); }   // 🔭 첫 판 사본 힌트 없음 → 통째 구글(위 gpSh)
@@ -2159,6 +2184,7 @@
     openApp: openApp, get OUT_BOOK() { return outUrl('book'); },   // 🌤 선생님 껍데기 정적 판도 같은 손·같은 주소(밖으로 4-① 2026-10-28 · teacher/index.html bookMake) · 🛟 전 판이면 /prev/book/ — 다른 판은 '../teacher/' 처럼 이 주소에 붙여 짓는다
     prevGo: prevGo,   // 🛟 전 판으로 물러나기(위) — 선생님 껍데기 정적 홈·과제 판·확장 창도 이 하나
     printOut: printOut,   // 🖨️ 프린트용 교재 정적 먼저(2026-11-12 · index.html 이 mode=print 일 때만 부른다)
+    cfKeep: cfKeep, cfKept: cfKept,   // 🔑 확장 창 사본 열쇠(위) — 선생님 껍데기 판 갈아 끼우기도 담는다
     outOpen: outOpen,   // 🌤 교재 판을 정적 판으로 여는 한 함수(학생·선생님 bookMake · 선생님 「교재 옆에」 · 2026-10-31 넓히기)
     fallBack: fallBack, fallBlocked: fallBlocked, fallOk: fallOk, helloWait: helloWait, helloWhy: helloWhy,   // 🔁 물러남 기억 한 곳(위 FALL_KEY) — 선생님 껍데기 정적 홈·정적 교재도 이 셋만
     get WORKER() { return wBase(); },   // 🏫 Worker 바탕 주소(밖으로 4-④-2c 2026-10-30 · 선생님 껍데기 /t/login·/clog) — 위 wBase() 한 곳에서(서울 길 · 물러나면 workers.dev)
