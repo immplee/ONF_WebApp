@@ -2152,10 +2152,11 @@
           return;
         }
         if (o.k === 'idle' && o.key === myKey && covGo) { clearTimeout(covGo); covGo = 0; monLog('moncov idle'); beat(); return; }   // 갈아타는 중 덮개가 곧 로고 화면 덮개 — 새 판이 그려져도 걷지 않는다(준비 모드 등)
+        if (o.k === 'idle' && o.key === myKey && !cov && covT && o.why === 'home') { clearTimeout(covT); covT = 0; }   // 🏠 판이 먼저 보낸 idle(park·end · 1.5초 기다리는 중) 뒤에 홈이 오면 기다림을 끊고 바로(아래)
         if (o.k === 'idle' && o.key === myKey && !cov && !covT) { var why = String(o.why || '?').slice(0, 12); covT = setTimeout(function () {
           covT = 0; cov = covMake();
           monLog('moncov ' + why); beat();   // 바로 알린다 — 판이 앞에 보이면 2초 박자를 안 기다리고 걷는다
-        }, 1500); }
+        }, why === 'home' ? 0 : 1500); }   // 🏠 홈 = 바로(Peter 2026-12-05 「홈으로 나가면 대기 창이 너무 느려」 — 선생님 껍데기가 판 갈아 끼우는 한순간엔 home 을 안 보낸다 · teacher focusTopHome) · 판이 보낸 idle 은 종전 1.5초
       };
       beat(); global.setInterval(beat, 2000);
     } else if (MCH) {
