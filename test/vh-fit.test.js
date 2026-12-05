@@ -85,6 +85,12 @@ t('🔭 바탕 드러남(2026-12-05) — 보이는 창 바닥이 html 바닥보�
   s.scroll({ O: 100 });
   assert.strictEqual(s.vgap().length, 1, '⛔ 30초 안에 또 적었다');
 });
+t('🧱 껍데기 문서 튕김 끔(2026-12-05 홈 아래 갈색 띠) — 두 껍데기 html 이 overscroll-behavior none', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'assets', 'onf-ui.css'), 'utf8'), th = fs.readFileSync(path.join(ROOT, 'teacher', 'index.html'), 'utf8'), st = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.match(th.replace(/\/\*[\s\S]*?\*\//g, ''), /\n\s*html \{ overscroll-behavior:none; \}/, '⛔ 선생님 껍데기 html 이 튕긴다');
+  assert.match(css, /html:has\(> body\.onf-full\) \{ overscroll-behavior: none; \}/, '⛔ 학생 껍데기 html 이 튕긴다');
+  assert.match(st, /<body class="onf-full">/, '⛔ 학생 껍데기 body 표식이 바뀌어 위 규칙이 안 걸린다');
+});
 
 console.log('\n' + pass + '개 통과, ' + fail + '개 실패');
 process.exit(fail ? 1 : 0);
