@@ -145,6 +145,9 @@ t('index.html 머리 — 맨 주소로 뜬 새 창은 30초 안 맡긴 주소로
   const run = (loc, ls, nav) => { const went = []; const ctx = { location: Object.assign({ pathname: '/', search: '', hash: '', replace: (u) => went.push(u) }, loc), localStorage: ls, JSON, Date }; if (nav) ctx.performance = { getEntriesByType: (k) => (k === 'navigation' ? [{ type: nav }] : []) }; vm.runInNewContext(js, ctx); return went; };
   const T = 'https://class.ownify.co.kr/teacher/?mode=hwext&t=S&s=1&ext=1', pend = (u, ago) => store({ onfExtPend: JSON.stringify({ u, t: Date.now() - ago }) });
   let ls = pend(T, 5000); assert.deepStrictEqual(run({}, ls), [T], '⛔ 맡긴 확장 주소로 안 갔다');
+  { const B = 'https://script.ownify.co.kr/?t=S&mode=share&fileId=F&ttok=x&ext=1', st = [], H2 = { replaceState: (a, b, u) => st.push(u) };   // ⚡ 맨 주소(/) 확장 창 = 문서 그대로 주소만(2026-12-05 「확장 창 너무 느려」 — 307 + 다시 받기 없앰)
+    const ctx = { location: { pathname: '/', search: '', hash: '', replace: () => st.push('RELOAD') }, history: H2, localStorage: pend(B, 3000), JSON, Date }; vm.runInNewContext(js, ctx);
+    assert.deepStrictEqual(st, ['/?t=S&mode=share&fileId=F&ttok=x&ext=1'], '⛔ 맨 주소 확장 창을 문서째 다시 받았다(replaceState 아님)'); }
   /* 📱 2026-11-28 Peter 「화면 확장을 누르면 홈화면으로 나가지는 경우가 있어」 — 꾹 누르면 사파리·크롬 링크 미리보기가 이 주소(/)를 **진짜로 열어** 맡긴 주소를 먼저 꺼낸다.
      그때 지우면 「새로운 윈도우에서 열기」로 뜬 진짜 창은 빈손 = 선생님 홈(아이패드 시뮬레이터 재현: 미리보기 EXT · 새 창 HOME). 30초 안엔 두 번째도 간다 */
   assert.deepStrictEqual(run({}, ls, 'navigate'), [T], '⛔ 미리보기가 먼저 꺼내 간 뒤 진짜 새 창이 홈으로 떴다');
@@ -276,8 +279,8 @@ t('🖥️ 모니터 창 갈아타기 = 문서 그대로 · 겹 액자(2026-12-0
   const BK = 'https://class.ownify.co.kr/?t=T2&mode=share&fileId=F2&sheetName=E1&ttok=TT&tas=Peter&tsg=SG&ext=1';
   p.t.send({ onf: 'monGo', url: BK }, book, OUT);
   assert.deepStrictEqual(p.rep, [], '⛔ 교재로 갈아탈 때 문서를 옮겼다');
-  assert.ok(/^https:\/\/script\.google\.com\/macros\/s\/X\/exec\?t=T2&fileId=F2&sheetName=E1&mode=share&ttok=TT&tas=Peter&tsg=SG&ext=1$/.test(loads()[1]) && bkBox.style.visibility === '',
-    '⛔ 교재(선생님 보기)를 첫 판과 같은 지금 길로 안 열었다 ' + JSON.stringify(loads()));
+  assert.ok(loads()[1] === 'https://app.ownify.co.kr/book/' && bkBox.style.visibility === '',   // ⚡ 2026-12-05 「확장 창 너무 느려」 — 선생님 보기 교재도 정적 판(첫 판·선생님 창과 같은 outOpen)
+    '⛔ 교재(선생님 보기)를 정적 판으로 안 열었다 ' + JSON.stringify(loads()));
   p.t.send({ onf: 'monGo', url: HW }, book, OUT);
   assert.ok(/fileId=F9&.*embed=1/.test(loads()[2]) && bkBox.style.visibility === '', '⛔ 같은 수업 자료로 돌아왔는데 옆 교재가 사라졌다(판은 다시 안 읽어 extBook 을 다시 안 보낸다) ' + JSON.stringify(loads()));
   p.m.send({ onf: 'extBook', href: '' }, hx.contentWindow, OUT);
