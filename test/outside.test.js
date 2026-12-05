@@ -1008,6 +1008,18 @@ ta('S4i 첫 판 내 문장 물러남 — outFail·hello 없음 → 같은 액자
   }
 });
 
+/* ⚡ 확장 창 첫 판 = 선생님 보기 교재(mode=share + ttok + ext=1)도 정적 /book/(Peter 2026-12-05 「확장 창이 뜨는 속도가 너무 느려 반 이상」 — 선생님 창 판과 같은 outOpen · tok '') ·
+   outFail = 같은 액자 지금 길 · ext 아님·embed(옆 교재)는 종전 지금 길 */
+ta('S4x 확장 창 첫 판 선생님 보기 교재 → 정적 /book/ · outBoot tok "" · outFail → 지금 길 · ext 없음·embed=1 → 지금 길', async () => {
+  const XS = 'https://script.google.com/x/exec?t=TOK&mode=share&fileId=F&sheetName=E1&ttok=TT&ext=1';
+  const s = wsetup({ src: XS });
+  assert.strictEqual(s.frameEl.src, OUT_BOOK, '⛔ 확장 창 교재가 정적 /book/ 이 아니다: ' + s.frameEl.src);
+  s.send({ onf: 'outHello' }, s.homeWin, OUT_O);
+  assert.deepStrictEqual(boots(s.homeWin), [[{ onf: 'outBoot', tok: '', src: XS, cf: null }, OUT_O]], '⛔ outBoot 꼴(선생님 창 판과 같아야)');
+  s.send({ onf: 'outFail', why: 'bad_arg' }, s.homeWin, OUT_O);
+  assert.strictEqual(s.frameEl.src, XS, '⛔ outFail 인데 지금 길로 안 물러났다');
+  for (const src of [XS.replace('&ext=1', ''), XS + '&embed=1']) { const o = wsetup({ src }); assert.strictEqual(o.frameEl.src, src, '⛔ 지금 길이어야: ' + src); }
+});
 /* 🧑🏻‍🏫 선생님이 교재를 주소로 바로(봇 링크·새 탭) 연 창의 ☰ 「⭐ 내 문장」(2026-11-20 Peter 「둘 다 고쳐」) — 맨 위 창이 선생님 보기 내 문장 주소(ttok·tas·tsg)로 이 껍데기에 온다.
    종전: ttok 이면 다 걸러 늘 구글 판(7~12초) → 이름 서명(tsg 43자+)이 실렸으면 학생 첫 판과 같은 정적 /mine/(사본 먼저 읽기만 · 다리가 자격 판정 · 틀리면 outFail → 지금 길).
    ttok 만·짧은 tsg 는 종전 그대로 지금 길(확인 안 된 이름엔 정적 판을 안 연다 · Ownify _onfBookMineTUrl 과 같은 거름). */

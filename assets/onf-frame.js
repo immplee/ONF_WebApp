@@ -532,6 +532,10 @@
       ⭐ 내 문장 주소(mode=mine)는 /mine/ · 그 밖은 /book/ · 이 기기 정적 판 저장소에 쓰기가 남을 수 있다는 표시(onfOutUsed · 넘겨주기 14일) ·
       안 뜨면(OUT_MS 안 hello 없음 · outFail) 물러남 기억(fallBack 'book' · 까닭별) 뒤 onBack(why) — 부른 쪽이 같은 액자에 지금 길을 연다.
       u = 액자가 열 주소(숨긴 판이면 park=1 까지) · 답 = openApp 과 같은 {stop, stuck}. */
+  /* 🖥️ 확장 창 교재도 정적 판(Peter 2026-12-05 「확장 창이 뜨는 속도가 너무 느려 반 이상 줄여」 — 아이패드 clog: 확장 창 교재는 늘 구글 판(bkgas) ·
+     같은 교재를 선생님 창은 정적 판으로 연다(teacher/index.html bookMake outWant → outOpen · tok '')). 선생님 보기 교재(mode=share + ttok) = 같은 손 outOpen —
+     판 다리가 구글 doGet 과 같은 판정(틀리면 outFail → 같은 액자에 지금 길 + 물러남 기억 'book'). 덤: 선생님 판과 같은 출처라 직통(BroadcastChannel onf-ext)이 바로 닿는다. */
+  function extTchBook(src) { return /[?&]mode=share(&|$)/.test(src) && !/[?&]embed=1(&|$)/.test(src) && /[?&]ttok=[^&]/.test(src) && /[?&]ext=1(&|$)/.test(src); }
   function outOpen(el, u, cf, tok, onBack) {
     try { global.localStorage.setItem('onfOutUsed', String(Date.now())); } catch (eU) {}
     var cur, h = { stop: function () { cur.stop(); }, stuck: function () { return cur.stuck(); } };   // 🛟 전 판으로 다시 열어도 부른 쪽 손잡이 하나(stop 이 지금 판을 멈춘다)
@@ -1762,6 +1766,10 @@
     if (opts.print && printOut(frameEl, opts.print, printBack, opts.hooks || null)) { /* 정적 프린트 판이 열렸다 */ }
     else if (homeQ()) mainHome();   // 홈 표시면 교재 주소가 없어 whoQ 는 늘 null
     else if (bookMine(src) && outOk(src)) mainMine();   // ⭐ 위 mainMine — 교재 주소가 아니라 whoQ 는 null
+    else if (extTchBook(src) && outOk(src)) {   // 🖥️ 확장 창 첫 판 = 선생님 보기 교재(ttok)도 정적 /book/(아래 extTchBook)
+      mainOut = true; flushStop();
+      outOpen(frameEl, src, null, '', function () { mainOut = false; appWin = null; histWin = null; histOrigin = ''; mainExec(); });
+    }
     else if (wq) (bookCfFor(src, null, wq) || Promise.resolve(null)).then(function (cf) {   // 📖 판 사본 힌트와 한 지붕(bookCfFor)
       if (!cf) { gpSh('book', 'nocf'); return mainExec(); }   // 🔭 첫 판 사본 힌트 없음 → 통째 구글(위 gpSh)
       var mk = mainBook(src), cold = homeCold();   // ⛔ 아래에서 onfOutUsed 를 지금으로 적기 **전에** 잰다
@@ -1946,7 +1954,7 @@
        이 기기 out=0 · 물러남 기억(fallBlocked)이면 지금 길(안 그러면 갈아탈 때마다 정적 판 hello 시한만큼 빈 화면). */
     function mhStatic(src) {
       var o = ''; try { o = global.localStorage.getItem('onfOut') || ''; } catch (e) {}
-      return /[?&]mode=mine(&|$)/.test(src) && (!/[?&]ttok=/.test(src) || /[?&]tsg=[A-Za-z0-9_%-]{43,}(&|$)/.test(src)) && o !== '0' && !fallBlocked('book');
+      return (/[?&]mode=mine(&|$)/.test(src) && (!/[?&]ttok=/.test(src) || /[?&]tsg=[A-Za-z0-9_%-]{43,}(&|$)/.test(src)) || extTchBook(src)) && o !== '0' && !fallBlocked('book');
     }
     function mhBook(src, by, show) {
       var b = MH.bk || (MH.bk = mhBox(62));
