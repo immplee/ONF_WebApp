@@ -373,6 +373,35 @@
       [100, 400, 1500, 4000].forEach(function (t) { global.setTimeout(fit, t); });
     } catch (e) {}
   })();
+  /* 🧱 껍데기는 안 움직인다 — 지붕 하나(2026-12-05 Peter 「선생님 홈은 고쳐졌어 · 학생 홈도 약간 아래로 스크롤 · 동일한 지붕을」).
+       껍데기 = 화면 전체를 액자 하나로 채운 문서라 굴릴 것이 없다. 그런데 아이패드 크롬에서 두 길로 움직였다:
+       ① 고무줄 튕김 — 홈 속 굴림이 끝에 닿은 뒤 더 밀면 껍데기째 튕겨 액자가 261px 올라감(갈색 띠 · 녹화 16:21) → 튕김 끔(html.onf-still · onf-ui.css)
+       ② 진짜 굴림 — 배치 창(1024)이 보이는 창(892)보다 커서 그 틈만큼 껍데기가 굴러감(clog vgap 학생 s17 · 선생님 s24) → 튕김 끔으로는 안 막힌다 →
+          굴림이 멈추면(0.15초 조용) 제자리(0)로. ⛔ 키보드가 뜬 동안(iOS 가 칸을 보이려 일부러 민다)·핀치 중·액자가 숨은 동안(선생님 로그인 화면)은 안 건드린다.
+       부르는 곳 = 두 껍데기(학생 mount · 선생님 teacher/index.html mount)만 — 같은 파일을 쓰는 보통 문서(hw.html·dict.html)는 굴러야 하니 안 부른다. */
+  var stillOn = false, stillLogs = 0;
+  function still() {
+    try {
+      var doc = global.document, root = doc && doc.documentElement, vv = global.visualViewport, t = 0;
+      if (stillOn || !root || !global.addEventListener) return;
+      stillOn = true; root.classList.add('onf-still');
+      var back = function () {
+        t = 0;
+        try {
+          var I = global.innerHeight, V = vv ? vv.height : I, y = global.scrollY || 0, o = vv ? vv.offsetTop || 0 : 0, app = doc.getElementById('app');
+          if (y <= 0 && o <= 0) return;
+          if (vv && Math.abs((vv.scale || 1) - 1) >= 0.02) return;   // 핀치 중
+          if (I - V > 100) return;                                     // 키보드
+          if (app && app.hidden) return;                               // 액자가 숨음(로그인 화면 — 그건 굴러야 한다)
+          global.scrollTo(0, 0);
+          if (stillLogs < 3) { stillLogs++; whoBeacon({ k: 'perf', c: 'vsnap s' + Math.round(y) + ' o' + Math.round(o) }); }   // 🔭 되돌린 횟수(판당 3줄)
+        } catch (e) {}
+      };
+      var on = function () { if (t) global.clearTimeout(t); t = global.setTimeout(back, 150); };
+      global.addEventListener('scroll', on, { passive: true });
+      if (vv) { vv.addEventListener('scroll', on); vv.addEventListener('resize', on); }   // resize = 키보드를 접은 뒤 남은 굴림도
+    } catch (e) {}
+  }
   /* 🔄 새 코드 알아채기(2026-11-14 Peter 「새로 배포한 코드는 새로 고침을 안 눌러도」) — 학생 껍데기(mount)·선생님 껍데기(teacher/index.html mount)가 한 번씩 부른다.
      잰다: 정적 판 도장 app.ownify.co.kr/v.json {v: 커밋 해시}(Ownify tools/outside-deploy.sh 가 구글 배포 **뒤** 판과 한 번에 올린다 · no-store) +
        껍데기(Vercel) 자기 파일 — 이 문서(page)와 같은 출처 script·stylesheet 의 ETag(HEAD · 내용 해시라 배포마다만 바뀐다 · 2026-11-14 curl 확인).
@@ -699,6 +728,7 @@
   function mount(frameEl, src, opts) {
     opts = opts || {};
     if (opts.tok) whoSet(opts.tok, 'S');   // 🔭 누구 화면인가(위) — 학생 껍데기
+    still();   // 🧱 껍데기는 안 움직인다(위 지붕 · 쌍둥이 = teacher/index.html mount)
     var appWin = null, lastH = -1, lastTop = -1, zeroTimer = null, diagEl = null;
 
     if (opts.diag) {
@@ -2114,6 +2144,7 @@
     outOpen: outOpen,   // 🌤 교재 판을 정적 판으로 여는 한 함수(학생·선생님 bookMake · 선생님 「교재 옆에」 · 2026-10-31 넓히기)
     fallBack: fallBack, fallBlocked: fallBlocked, fallOk: fallOk, helloWait: helloWait, helloWhy: helloWhy,   // 🔁 물러남 기억 한 곳(위 FALL_KEY) — 선생님 껍데기 정적 홈·정적 교재도 이 셋만
     get WORKER() { return wBase(); },   // 🏫 Worker 바탕 주소(밖으로 4-④-2c 2026-10-30 · 선생님 껍데기 /t/login·/clog) — 위 wBase() 한 곳에서(서울 길 · 물러나면 workers.dev)
+    still: still,   // 🧱 껍데기는 안 움직인다(2026-12-05 · 학생 mount · 선생님 껍데기 mount)
     verWatch: verWatch,   // 🔄 새 코드 알아채기(2026-11-14 · 선생님 껍데기 mount 도 같은 함수)
     printTitle: printTitle,   // 📄 선생님 껍데기(teacher/index.html) 판도 같은 함수
     /* 검사용으로만 낸다 — 순수 판정 함수라 창 없이 잴 수 있다. 화면 코드에서 부르지 마라. */

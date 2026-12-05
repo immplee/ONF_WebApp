@@ -15,19 +15,21 @@ const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebK
 /** onf-frame.js 를 vm 에 — 창 값(L 문서 키 · I innerHeight · V visualViewport · scale)은 손으로 바꾸고 resize 를 쏜다 */
 function setup(o) {
   o = Object.assign({ ua: IPAD, L: 1024, I: 1024, V: 1024, scale: 1 }, o || {});
-  const WL = {}, VL = {}, cls = new Set();
-  const root = { get clientHeight() { return o.L; }, getBoundingClientRect: () => ({ bottom: o.R == null ? o.L : o.R }), style: { height: '' }, classList: { toggle(c, on) { if (on) cls.add(c); else cls.delete(c); } }, setAttribute() {} };
-  const doc = { hidden: false, documentElement: root, body: null, addEventListener() {}, getElementById: () => null, querySelectorAll: () => [] };
+  const WL = {}, VL = {}, cls = new Set(), timers = [], snaps = [];
+  const root = { get clientHeight() { return o.L; }, getBoundingClientRect: () => ({ bottom: o.R == null ? o.L : o.R }), style: { height: '' }, classList: { toggle(c, on) { if (on) cls.add(c); else cls.delete(c); }, add(c) { cls.add(c); }, contains(c) { return cls.has(c); } }, setAttribute() {} };
+  const doc = { hidden: false, documentElement: root, body: null, addEventListener() {}, getElementById: (id) => (id === 'app' && o.app ? o.app : null), querySelectorAll: () => [] };
   const g = { URL, document: doc, location: { origin: 'https://class.ownify.co.kr', pathname: '/', search: '', href: 'https://class.ownify.co.kr/' },
     navigator: { userAgent: o.ua, maxTouchPoints: 5, sendBeacon: (u, b) => { (o.beacons = o.beacons || []).push(b); return true; } }, localStorage: null, sessionStorage: null,
     get innerHeight() { return o.I; }, innerWidth: 1366,
     visualViewport: { get height() { return o.V; }, get scale() { return o.scale; }, get offsetTop() { return o.O || 0; }, addEventListener(k, f) { (VL[k] = VL[k] || []).push(f); } },
-    addEventListener(k, f) { (WL[k] = WL[k] || []).push(f); }, removeEventListener() {}, setTimeout() { return 1; }, clearTimeout() {}, setInterval() { return 1; }, Promise, JSON, Array, String, Math };
+    addEventListener(k, f) { (WL[k] = WL[k] || []).push(f); }, removeEventListener() {}, setTimeout(f) { timers.push(f); return timers.length; }, clearTimeout(i) { timers[i - 1] = null; }, scrollTo(x, y) { snaps.push(y); o.Y = 0; o.O = 0; },
+    get scrollY() { return o.Y || 0; }, setInterval() { return 1; }, Promise, JSON, Array, String, Math };
   g.window = g; vm.createContext(g);
   vm.runInContext(FSRC, g, { filename: 'onf-frame.js' });
   const set = (v) => { Object.assign(o, v); (VL.resize || []).forEach((f) => f()); (WL.resize || []).forEach((f) => f()); };
+  const flush = () => { const f = timers.splice(0); f.forEach((x) => x && x()); };
   const scroll = (v) => { Object.assign(o, v); (VL.scroll || []).forEach((f) => f()); (WL.scroll || []).forEach((f) => f()); };
-  return { o, root, cls, set, scroll, vgap: () => (o.beacons || []).filter((b) => /vgap/.test(b)), h: () => root.style.height, on: () => cls.has('onf-vcut') };
+  return { g, o, root, cls, set, scroll, flush, snaps, timers, vgap: () => (o.beacons || []).filter((b) => /vgap/.test(b)), h: () => root.style.height, on: () => cls.has('onf-vcut') };
 }
 
 console.log('[📐 보이는 키 맞춤 — vhFit]');
@@ -85,11 +87,32 @@ t('🔭 바탕 드러남(2026-12-05) — 보이는 창 바닥이 html 바닥보�
   s.scroll({ O: 100 });
   assert.strictEqual(s.vgap().length, 1, '⛔ 30초 안에 또 적었다');
 });
-t('🧱 껍데기 문서 튕김 끔(2026-12-05 홈 아래 갈색 띠) — 두 껍데기 html 이 overscroll-behavior none', () => {
-  const css = fs.readFileSync(path.join(ROOT, 'assets', 'onf-ui.css'), 'utf8'), th = fs.readFileSync(path.join(ROOT, 'teacher', 'index.html'), 'utf8'), st = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.match(th.replace(/\/\*[\s\S]*?\*\//g, ''), /\n\s*html \{ overscroll-behavior:none; \}/, '⛔ 선생님 껍데기 html 이 튕긴다');
-  assert.match(css, /html:has\(> body\.onf-full\) \{ overscroll-behavior: none; \}/, '⛔ 학생 껍데기 html 이 튕긴다');
-  assert.match(st, /<body class="onf-full">/, '⛔ 학생 껍데기 body 표식이 바뀌어 위 규칙이 안 걸린다');
+t('🧱 껍데기는 안 움직인다(2026-12-05 지붕 still) — 표식 · 굴림 멈추면 제자리 · 키보드·핀치·액자 숨음은 그대로 · 부르기 전엔 아무것도', () => {
+  const n = setup({ L: 1024, I: 892, V: 892 });
+  n.scroll({ Y: 17, O: 17 }); n.flush();
+  assert.deepStrictEqual(n.snaps, [], '⛔ still 을 안 불렀는데(보통 문서 hw.html·dict.html) 되돌렸다');
+  assert.strictEqual(n.cls.has('onf-still'), false, '⛔ 안 불렀는데 표식');
+  const s = setup({ L: 1024, I: 892, V: 892, app: { hidden: false } }); s.g.ONF.frame.still();
+  assert.strictEqual(s.cls.has('onf-still'), true, '⛔ 튕김 끔 표식(onf-still)이 없다');
+  s.scroll({ Y: 17, O: 17 }); s.flush();
+  assert.deepStrictEqual(s.snaps, [0], '⛔ 학생 실측 s17 굴림을 안 되돌렸다');
+  s.scroll({ Y: 0, O: 0 }); s.flush();
+  assert.deepStrictEqual(s.snaps, [0], '⛔ 제자리인데 또 굴렸다');
+  s.o.V = 500; s.scroll({ Y: 200, O: 200 }); s.flush();
+  assert.deepStrictEqual(s.snaps, [0], '⛔ 키보드가 떴는데 되돌렸다(입력 칸이 가려진다)');
+  s.o.V = 892; s.set({}); s.flush();
+  assert.deepStrictEqual(s.snaps, [0, 0], '⛔ 키보드를 접은 뒤 남은 굴림을 안 되돌렸다');
+  s.o.scale = 1.5; s.scroll({ Y: 30, O: 30 }); s.flush(); s.o.scale = 1;
+  assert.strictEqual(s.snaps.length, 2, '⛔ 핀치 중에 되돌렸다');
+  s.o.app.hidden = true; s.scroll({ Y: 30, O: 30 }); s.flush();
+  assert.strictEqual(s.snaps.length, 2, '⛔ 로그인 화면(액자 숨음)을 못 굴리게 했다');
+});
+t('🧱 두 껍데기가 같은 지붕을 부른다 · 튕김 끔 CSS 는 표식 하나', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'assets', 'onf-ui.css'), 'utf8'), th = fs.readFileSync(path.join(ROOT, 'teacher', 'index.html'), 'utf8');
+  assert.match(css, /html\.onf-still \{ overscroll-behavior: none; \}/, '⛔ 튕김 끔 규칙이 없다');
+  assert.match(FSRC, /function mount\(frameEl, src, opts\) \{[\s\S]{0,300}\n    still\(\);/, '⛔ 학생 mount 가 still 을 안 부른다');
+  assert.match(th, /function mount\(\) \{[\s\S]*?ONF\.frame\.still\(\);[\s\S]*?getElementById\('lock'\)\.hidden = true;/, '⛔ 선생님 mount 가 still 을 안 부른다');
+  assert.doesNotMatch(th.replace(/\/\*[\s\S]*?\*\//g, ''), /html \{ overscroll-behavior/, '⛔ 선생님 껍데기에 따로 규칙이 남았다(지붕 둘)');
 });
 
 console.log('\n' + pass + '개 통과, ' + fail + '개 실패');
