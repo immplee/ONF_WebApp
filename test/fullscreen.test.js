@@ -248,12 +248,19 @@ t('🖥️ onfMonTop(2026-11-23 Peter 「모든 페이지 따라가기 · 보이
   assert.strictEqual(typeof p.t.g.onfMonTop, 'function', '⛔ 껍데기에 onfMonTop 이 없다(focusTop 이 부른다)');
   const stray = p.t.frame(p.t.g); p.t.g.onfMonTop(stray); assert.ok(!stray.got.some((x) => x[0].onf === 'monTop'), '⛔ monHello 안 한 판(출처 모름)에 보냈다');
   p.t.send({ onf: 'monitorHello' }, book, OUT); p.t.g.onfMonTop(book); assert.deepStrictEqual(last(book), [{ onf: 'monTop' }, OUT], '⛔ 맨 위가 된 판에 안 알렸다(그 판 출처로)');
-  p.t.g.onfMonTop(null); const c = p.TO.filter((x) => x[1] === 1500).pop(); assert.ok(c, '⛔ 홈이 맨 위인데 로고 시계가 없다'); c[0]();
+  p.t.g.onfMonTop(null); const c = p.TO.filter((x) => x[1] === 0).pop(); assert.ok(c && !p.TO.some((x) => x[1] === 1500), '⛔ 홈이 맨 위인데 바로(0ms) 덮는 시계가 아니다(Peter 2026-12-05 「바로바로」)'); c[0]();
   assert.strictEqual(p.app.length, 1, '⛔ 홈이 맨 위인데 모니터에 마지막 교재가 남았다');
   const s = env(), b2 = s.frame(s.g); s.send({ onf: 'monitorHello' }, b2, OUT); s.g.onfMonTop(b2); s.g.onfMonTop(null);
   assert.ok(!b2.got.some((x) => x[0].onf === 'monTop'), '⛔ 모니터 창이 없는데 판에 말했다');
   const T = fs.readFileSync(path.join(__dirname, '..', 'teacher', 'index.html'), 'utf8');
-  assert.ok(/function focusTop\(\)[^\n]*\n[^\n]*onfMonTop\(el === frame \? null : el\.contentWindow\)/.test(T), '⛔ 선생님 껍데기 focusTop 이 맨 위 바뀜을 안 알린다');
+  assert.ok(/function focusTop\(\)[^\n]*\n[^\n]*if \(el !== frame\) onfMonTop\(el\.contentWindow\); else setTimeout\(focusTopHome, 0\);/.test(T), '⛔ 선생님 껍데기 focusTop 이 맨 위 바뀜을 안 알린다(판 = 바로 · 홈 = 같은 손이 끝난 뒤 다시 보고)');
+  assert.ok(/function focusTopHome\(\) \{[^\n]*if \(!bookShown\(\) && !hw && typeof onfMonTop === 'function'\) onfMonTop\(null\);/.test(T), '⛔ 판 갈아 끼우는 한순간에도 home 을 보낸다(확장 창이 바로 덮으니 깜박인다)');
+  // 🏠 판이 먼저 보낸 idle(park · 1.5초 기다림) 뒤 홈 → 기다림을 끊고 바로
+  { const q = monPair(), bk = q.t.frame(q.t.g), A = 'https://script.ownify.co.kr/?t=T1&mode=share&fileId=A&ext=1';
+    q.t.send({ onf: 'monitorHello' }, bk, OUT); q.t.send({ onf: 'monIdle', url: A, why: 'park' }, bk, OUT);
+    assert.ok(q.TO.some((x) => x[1] === 1500), '판 idle park = 1.5초 그대로');
+    q.t.g.onfMonTop(null); const h = q.TO.filter((x) => x[1] === 0).pop(); assert.ok(h, '⛔ park 기다리는 중에 온 홈이 막혔다(1.5초를 다 기다린다)'); h[0]();
+    assert.strictEqual(q.app.length, 1, '⛔ 홈인데 바로 안 덮었다'); }
 });
 t('🖥️ 로고 갇힘 되살리기(2026-11-25 Peter 「원본 창을 켜면 확장 창에 로고만」) — 덮인 창 박자에 cov · 선생님 껍데기가 판에 monState cov:1 · go 로 걷히면 cov 없음', () => {
   const p = monPair(), book = p.t.frame(p.t.g), A = 'https://script.ownify.co.kr/?t=T1&mode=share&fileId=A&ext=1';
