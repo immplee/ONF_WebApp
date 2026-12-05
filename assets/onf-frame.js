@@ -393,8 +393,14 @@
           if (vv && Math.abs((vv.scale || 1) - 1) >= 0.02) return;   // 핀치 중
           if (I - V > 100) return;                                     // 키보드
           if (app && app.hidden) return;                               // 액자가 숨음(로그인 화면 — 그건 굴러야 한다)
+          if (stillLogs < 3) {   // 🔭 되돌린 횟수(판당 3줄) — 되돌리기 **전에** 잰다: H 문서 키 · B html 키 · I·V · 가장 아래로 뻗은 껍데기 요소(둘째 줄 vdeep · 튕김이면 H≈B · 진짜 굴림이면 H 가 크고 f 가 범인)
+            stillLogs++;
+            var se = doc.scrollingElement || root, deep = '', db = 0;
+            [].forEach.call(doc.querySelectorAll('body *'), function (e) { var q = e.getBoundingClientRect(); if (q.height > 0 && q.bottom + y > db) { db = q.bottom + y; deep = e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + '.' + String(e.className || '').split(' ')[0] + ' ' + (global.getComputedStyle ? global.getComputedStyle(e).position.slice(0, 3) : ''); } });
+            whoBeacon({ k: 'perf', c: 'vsnap s' + Math.round(y) + ' o' + Math.round(o) + ' H' + se.scrollHeight + ' B' + Math.round(root.getBoundingClientRect().height) + ' I' + I + ' V' + Math.round(V) });
+            whoBeacon({ k: 'perf', c: ('vdeep ' + Math.round(db) + ' ' + deep).slice(0, 60) });
+          }
           global.scrollTo(0, 0);
-          if (stillLogs < 3) { stillLogs++; whoBeacon({ k: 'perf', c: 'vsnap s' + Math.round(y) + ' o' + Math.round(o) }); }   // 🔭 되돌린 횟수(판당 3줄)
         } catch (e) {}
       };
       var on = function () { if (t) global.clearTimeout(t); t = global.setTimeout(back, 150); };
