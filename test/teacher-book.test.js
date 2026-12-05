@@ -9,6 +9,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const share = require('./frame-share');   // 🧷 진짜 onf-frame.js 공용 손(theme·sab·bk …) — 껍데기가 ONF.frame 으로 부른다(2026-12-06 한 지붕 2차)
 
 const src = fs.readFileSync(path.join(__dirname, '..', 'teacher', 'index.html'), 'utf8');
 const A = src.indexOf('/* onf-book:begin */'), B = src.indexOf('/* onf-book:end */');
@@ -43,6 +44,7 @@ function run(o) {
   g.setTimeout = (f, ms) => { timers.push({ f, ms, on: true }); return timers.length; };
   g.clearTimeout = (id) => { if (timers[id - 1]) timers[id - 1].on = false; };
   g.window = g;
+  g.ONF.frame = share(g);
   if (o.pre) o.pre(g, home);
   vm.createContext(g);
   //   🔐 o.frame — 진짜 onf-frame.js 를 먼저 싣는다(선생님 껍데기가 <script> 로 싣는 그것 · 판 우회 openExec)
@@ -157,7 +159,7 @@ t('홈의 bookDismiss(탭 바꿈) · Esc 로 닫는다', () => {
 
 t('🔭 교재 열기 시간(2026-11-05 2차 검수 8번) — 홈에서 누른 열기 하나 = /clog 한 줄 perf tbook <길> n<몇 번째> · 새 구글 판은 노크 때 · 숨긴 판 다시 = ready 0 · 판 안 열기·남의 노크는 안 센다 · 값 없음', () => {
   const bs = [];
-  const s = run({ pre: (g) => { g.ONF.frame = { WORKER: 'https://w.test', dev: () => 'mac', beacon: (r) => { bs.push(['https://w.test/clog', Object.assign({}, r, { d: 'mac' })]); } }; } });
+  const s = run({ pre: (g) => { Object.assign(g.ONF.frame, { WORKER: 'https://w.test', dev: () => 'mac', beacon: (r) => { bs.push(['https://w.test/clog', Object.assign({}, r, { d: 'mac' })]); } }); } });
   s.send({ onf: 'openBook', href: TURL, left: 184 }, s.home);
   const p = s.panel(), bw = win('book-exec', s.top), bi = win('book-user', win('book-sbx', bw));
   p.kids[0].contentWindow = bw;

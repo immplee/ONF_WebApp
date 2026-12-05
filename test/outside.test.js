@@ -8,6 +8,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const share = require('./frame-share');   // 🧷 진짜 onf-frame.js 공용 손(sw·fp …) — index.html 이 ONF.frame 으로 부른다(2026-12-06 한 지붕 2차)
 
 let pass = 0, fail = 0;
 function t(label, fn) {
@@ -229,11 +230,11 @@ t('S5e 기기 끄기 — mount out:false 면 out:1 이어도 지금 길 · index
   nt.send({ onf: 'openBook', href: E1, out: 1 }, nt.homeInner);
   assert.strictEqual(nt.panels()[0].kids[0].src, SRC1, '⛔ 토큰이 없는데 정적 판으로 갔다');
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  const line = (/\n\s*(var outOn = q\.get\('out'\);[^\n]*\n[^\n]*catch \(eO\) \{\})/.exec(html) || [])[1];
+  const line = (/\n\s*(var outOn = ONF\.frame\.sw\('out', 'onfOut', true, \[[^\n]*\]\);)/.exec(html) || [])[1];   // 🎚 읽는 손 한 벌(onf-frame.js sw · 2026-12-06)
   assert.ok(line, '⛔ index.html 에 out 스위치 줄이 없다');
   assert.ok(html.indexOf(line) < html.indexOf('ONF.frame.hideToken();'), '⛔ 스위치가 hideToken 뒤다');
-  assert.ok(/out: outOn !== '0', tok: token,/.test(html), '⛔ mount 에 out·tok 을 안 넘긴다');
-  const run = (qs, m) => { const c = { q: new URLSearchParams(qs), localStorage: LSf(m) }; vm.createContext(c); vm.runInContext(line, c); return [c.outOn !== '0', c.localStorage.m.onfOut]; };
+  assert.ok(/out: outOn, tok: token,/.test(html), '⛔ mount 에 out·tok 을 안 넘긴다');
+  const run = (qs, m) => { const c = { location: { search: qs ? '?' + qs : '' }, localStorage: LSf(m) }; c.ONF = { frame: share(c) }; vm.createContext(c); vm.runInContext(line, c); return [c.outOn, c.localStorage.m.onfOut]; };
   assert.deepStrictEqual(run('out=0'), [false, '0'], '⛔ out=0 을 기억 안 했다');
   assert.deepStrictEqual(run('', { onfOut: '0' }), [false, '0'], '⛔ 기억한 끔을 안 읽었다');
   assert.deepStrictEqual(run('out=1', { onfOut: '0' }), [true, '1'], '⛔ out=1 로 다시 못 켰다');
@@ -832,9 +833,9 @@ ta('F-I1 홈이 A(out) 다음 B(out) — B 는 새 정적 판 · A 창에 bookSw
 /* M2 주소 out=1 은 그 기기의 하루 물러남 기억(onfOutFail)도 지운다 — Peter 가 기기를 바로 다시 시험하게. out=0 은 종전. */
 t('F-M2 index.html — out=1 이면 onfOutFail 지움 · out=0·없음은 그대로', () => {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  const line = (/\n\s*(var outOn = q\.get\('out'\);[^\n]*\n[^\n]*catch \(eO\) \{\})/.exec(html) || [])[1];
+  const line = (/\n\s*(var outOn = ONF\.frame\.sw\('out', 'onfOut', true, \[[^\n]*\]\);)/.exec(html) || [])[1];   // 🎚 읽는 손 한 벌(onf-frame.js sw · 2026-12-06)
   assert.ok(line, '⛔ index.html 에 out 스위치 줄이 없다');
-  const run = (qs, m) => { const c = { q: new URLSearchParams(qs), localStorage: LSf(m) }; vm.createContext(c); vm.runInContext(line, c); return c.localStorage.m; };
+  const run = (qs, m) => { const c = { location: { search: qs ? '?' + qs : '' }, localStorage: LSf(m) }; c.ONF = { frame: share(c) }; vm.createContext(c); vm.runInContext(line, c); return c.localStorage.m; };
   assert.ok(!('onfOutFail' in run('out=1', { onfOutFail: '1700000000000' })), '⛔ out=1 인데 onfOutFail 이 남았다');
   assert.strictEqual(run('out=0', { onfOutFail: '17' }).onfOutFail, '17', '⛔ out=0 이 onfOutFail 을 건드렸다');
   assert.strictEqual(run('', { onfOutFail: '17' }).onfOutFail, '17', '⛔ out 없는 주소가 onfOutFail 을 건드렸다');
@@ -1461,10 +1462,10 @@ ta('S6f 미리 받기(preEarly) — 순서·횟수 무변: 홈 요청(정적 홈
 
 ta('S6 index.html — mount 에 홈 표시(home)를 넘긴다(PREBOOK 끔과 무관) · out=1 은 홈 물러남(onfOutFailHome)도 지운다', async () => {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(/out: outOn !== '0', tok: token, home: preHome === true,/.test(html), '⛔ mount 에 home 표시를 안 넘긴다');
+  assert.ok(/out: outOn, tok: token, home: preHome === true,/.test(html), '⛔ mount 에 home 표시를 안 넘긴다');
   assert.ok(/var preHome = !!token && !q\.get\('fileId'\) && !q\.get\('mode'\) && extra\.join\('&'\)\.indexOf\('slug='\) < 0;/.test(html), '⛔ 홈 판정 줄이 바뀌었다');
-  const line = (/\n\s*(var outOn = q\.get\('out'\);[^\n]*\n[^\n]*catch \(eO\) \{\})/.exec(html) || [])[1];
-  const c = { q: new URLSearchParams('out=1'), localStorage: LSf({ onfOutFailHome: '1', onfOutFail: '1' }) }; vm.createContext(c); vm.runInContext(line, c);
+  const line = (/\n\s*(var outOn = ONF\.frame\.sw\('out', 'onfOut', true, \[[^\n]*\]\);)/.exec(html) || [])[1];   // 🎚 읽는 손 한 벌(onf-frame.js sw · 2026-12-06)
+  const c = { location: { search: '?out=1' }, localStorage: LSf({ onfOutFailHome: '1', onfOutFail: '1' }) }; c.ONF = { frame: share(c) }; vm.createContext(c); vm.runInContext(line, c);
   assert.ok(!('onfOutFailHome' in c.localStorage.m) && !('onfOutFail' in c.localStorage.m), '⛔ out=1 인데 물러남 기억이 남았다');
 });
 
@@ -1730,7 +1731,8 @@ ta('FB3 한 함수 — 물러남 칸(onfOutFail·onfOutFailHome·onfTOutFail)을
       const code = ln.replace(/\/\*.*?\*\//g, '').replace(/\/\/.*$/, '');
       if (!keys.test(code)) return;
       const ok = /var FALL_KEY = /.test(code) || /removeItem\((?:'onfOutFail|'onfTOutFail|TOUT_FAIL)/.test(code) || /var TOUT_FAIL = 'onfTOutFail'/.test(code)
-        || /ls\.getItem\('onfTOutFail'\) \|\| ''\)\.split\(','\)\[0\]/.test(code);
+        || /ls\.getItem\('onfTOutFail'\) \|\| ''\)\.split\(','\)\[0\]/.test(code)
+        || /ONF\.frame\.sw\('out', 'onfOut', true, \['onfOutFail', 'onfOutFailHome', 'onfOutColdMiss'\]\)/.test(code);   // 🎚 out=1 이 지울 열쇠를 읽는 손(onf-frame.js sw)에 넘김 = 지우기(2026-12-06)
       if (!ok) bad.push(nm + ':' + (i + 1) + ' ' + code.trim().slice(0, 120));
     });
   }

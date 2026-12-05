@@ -2,6 +2,7 @@
    선생님 = teacher/index.html onf-book + onf-hist 표지 구간(vm) · 학생 = assets/onf-frame.js mount(vm). 가짜 기록은 칸을 구조화 복제로 쌓는다(브라우저처럼 back·go 는 나중 popstate).
    실브라우저 = test/repro/reload-chain.mjs. 실행: node test/reload-chain.test.js */
 const assert = require('assert'), fs = require('fs'), path = require('path'), vm = require('vm');
+const share = require('./frame-share');   // 🧷 진짜 onf-frame.js 공용 손(theme·sab·bk …) — 껍데기가 ONF.frame 으로 부른다(2026-12-06 한 지붕 2차)
 const ROOT = path.join(__dirname, '..');
 const TSRC = fs.readFileSync(path.join(ROOT, 'teacher', 'index.html'), 'utf8'), FSRC = fs.readFileSync(path.join(ROOT, 'assets', 'onf-frame.js'), 'utf8');
 let pass = 0, fail = 0;
@@ -50,7 +51,7 @@ function teacher(o) {
     matchMedia: () => ({ matches: o.phone ? false : true, addEventListener() {} }),
     addEventListener: (k, f) => { (L[k] = L[k] || []).push(f); }, removeEventListener: (k, f) => { L[k] = (L[k] || []).filter((x) => x !== f); },
     setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length; }, clearTimeout() {} };
-  g.window = g; g.appWin = home; if (o.pre) o.pre(g); vm.createContext(g);
+  g.window = g; g.appWin = home; g.ONF.frame = share(g); if (o.pre) o.pre(g); vm.createContext(g);
   const blk = TSRC.slice(TA, TB), mb = o.mut ? o.mut(blk) : blk;
   if (o.mut) assert.notStrictEqual(mb, blk, '변이 자리');
   vm.runInContext(mb + TSRC.slice(HA, HB), g, { filename: 'teacher-book' });

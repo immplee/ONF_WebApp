@@ -121,17 +121,14 @@
   }
   /* 📱 폰 판 스위치(2026-10-14 · 2026-10-16 Peter 「켜보자」로 기본 켬) — 주소에 phonepanel=0 이면 이 기기에서 끄고(기억) ·
      phonepanel=1 이면 다시 켠다. 아무것도 없으면 켬. ⚠️ 저장소가 막힌 창(사생활 보호)이면 주소로 연 그 한 번만. */
-  var phoneOn = q.get('phonepanel');
-  try { if (phoneOn === '1' || phoneOn === '0') localStorage.setItem('onfPhonePanel', phoneOn); else phoneOn = localStorage.getItem('onfPhonePanel'); } catch (eP) {}
+  var phoneOn = ONF.frame.sw('phonepanel', 'onfPhonePanel');   // 🎚 읽는 손 한 벌(onf-frame.js sw · 선생님 껍데기와 같다)
   /* 📖 판 한 장 스위치(2단계 · 2026-10-17) — 주소 swap=1|0 이면 이 기기에 기억(학생 키 onfSwap · 선생님 껍데기는 onfThSwap) · 없으면 기억값 · 그것도 없으면 **켬**(2026-10-21 Peter 「너가 테스트 해보고 전체 켜줘」 — A→B→A 받아 둔 값 12ms 라이브 확인 뒤 · 이 기기만 끄기 = swap=0).
      끔이면 onf-frame.js 의 갈아 끼우기가 하나도 안 돈다(종전 그대로). perf=1 이면 갈아 끼움 시간을 콘솔·홈에 한 줄(bookPerf). */
-  var swapOn = q.get('swap');
-  try { if (swapOn === '1' || swapOn === '0') localStorage.setItem('onfSwap', swapOn); else swapOn = localStorage.getItem('onfSwap'); } catch (eS) {}
+  var swapOn = ONF.frame.sw('swap', 'onfSwap');
   /* 🌤 밖으로 1(2026-10-24) — 홈이 out:1 로 연 교재만 구글 밖 정적 판(onf-frame.js openApp) · 주소 out=0|1 이면 이 기기에 기억(onfOut) · 없으면 기억값 · 그것도 없으면 켬.
      out=0 = 이 기기는 늘 지금 길. 토큰은 정적 판 주소에 안 싣고 mount 에 넘긴다(판이 준비되면 postMessage 로).
      out=1 은 그날 물러남 기억(onfOutFail 하루 · 홈 onfOutFailHome 도)도 지운다(2026-10-24 최종 검토 — 안 그러면 한 번 물러난 기기를 다음 날까지 다시 못 시험한다). */
-  var outOn = q.get('out');
-  try { if (outOn === '1' || outOn === '0') { localStorage.setItem('onfOut', outOn); if (outOn === '1') { localStorage.removeItem('onfOutFail'); localStorage.removeItem('onfOutFailHome'); localStorage.removeItem('onfOutColdMiss'); } } else outOn = localStorage.getItem('onfOut'); } catch (eO) {}
+  var outOn = ONF.frame.sw('out', 'onfOut', true, ['onfOutFail', 'onfOutFailHome', 'onfOutColdMiss']);
   /* 토큰은 이미 이 도메인에 저장됐다 — 주소창에서 지운다(화면 찍어 보낼 때 같이 나가면 안 된다).
      ⛔ 반드시 위 `q.get(...)` 들을 다 읽은 **뒤**여야 한다. */
   ONF.frame.hideToken();
@@ -164,7 +161,7 @@
     var preOff = q.get('prebook');
     try { if (preOff === '0' || preOff === '1') localStorage.setItem('onfPreBookOff', preOff === '0' ? '1' : '0'); preOff = localStorage.getItem('onfPreBookOff') === '1'; } catch (eB) { preOff = preOff === '0'; }
     var preHome = !!token && !q.get('fileId') && !q.get('mode') && extra.join('&').indexOf('slug=') < 0;
-    if (PREBOOK_ON && !preOff && preHome) { for (var hi = 0, hh = 5381; hi < token.length; hi++) hh = ((hh * 33) ^ token.charCodeAt(hi)) >>> 0; preKey = 'k' + hh.toString(36); }
+    if (PREBOOK_ON && !preOff && preHome) { preKey = 'k' + ONF.frame.fp(token); }   // 🔑 지문 한 벌(onf-frame.js fp)
   } catch (eK) { preKey = ''; }
   var loadHooks = null;
   try { loadHooks = window.ONF && ONF.load ? ONF.load.bind(document.getElementById('app'), { home: !!token && !q.get('fileId') && !q.get('mode') && extra.join('&').indexOf('slug=') < 0 }) : null; } catch (eL) { loadHooks = null; }
@@ -172,12 +169,12 @@
                   ONF.api.appUrl(token, extra.join('&')),
                   { diag: q.get('diag') === '1', bookSrc: bookSrc,
                     wait: document.querySelector('.onf-wait'),   // 🔐 여러 계정 우회 — 못 열면 이 자리에 안내(onf-frame.js openExec)
-                    swap: swapOn !== '0', perf: q.get('perf') === '1', lg: true,   // lg = 「교재에서 나갈까요?」 칸을 껍데기가 판 보이기 전에 민다(스와이프 밑그림 = 홈 · 2026-10-24)
+                    swap: swapOn, perf: q.get('perf') === '1', lg: true,   // lg = 「교재에서 나갈까요?」 칸을 껍데기가 판 보이기 전에 민다(스와이프 밑그림 = 홈 · 2026-10-24)
                     /* 🖨️ 프린트용 교재 정적 먼저(2026-11-12 · onf-frame.js printOut 머리말) — mode=print 주소만 값을 넘긴다: 선생님 입장권이 이 출처에 있으면 구글 밖 정적 판(Pages /print/ · Worker /t/print)을 먼저,
                        안 타거나(pout=0 · 입장권 없음 · 물러남 기억) 못 서면 같은 액자에 종전 구글 화면. ⛔ 프린트가 아닌 주소는 null — mount 가 그 갈래를 보지도 않는다(다른 화면 열기에 일 0). */
                     print: q.get('mode') === 'print' ? { f: q.get('fileId') || '', s: q.get('sheetName') || '', sw: q.get('pout') } : null,
-                    out: outOn !== '0', tok: token, home: preHome === true,   // 🌤 밖으로 1 — 토큰은 정적 판에 postMessage 로만(주소 X) · 밖으로 3 — 홈 표시(정적 홈 · PREBOOK 끔과 무관)
-                    phone: phoneOn !== '0', hooks: loadHooks, preKey: preKey });
+                    out: outOn, tok: token, home: preHome === true,   // 🌤 밖으로 1 — 토큰은 정적 판에 postMessage 로만(주소 X) · 밖으로 3 — 홈 표시(정적 홈 · PREBOOK 끔과 무관)
+                    phone: phoneOn, hooks: loadHooks, preKey: preKey });
 </script>
 </body>
 </html>

@@ -9,6 +9,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const share = require('./frame-share');   // 🧷 진짜 onf-frame.js 공용 손(theme·sab·bk …) — 껍데기가 ONF.frame 으로 부른다(2026-12-06 한 지붕 2차)
 
 const html = fs.readFileSync(process.env.SHELL_HTML || path.join(__dirname, '..', 'teacher', 'index.html'), 'utf8');
 const main = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((s) => s.includes('var CLIENT_ID'));
@@ -54,7 +55,9 @@ function boot(store, opt) {
   };
   g.window = g; g.top = g; g.self = g; if (!g.URL) g.URL = URL;   // 교재 판 주소 거름(teacherBookSrc)이 쓴다
   Object.assign(g, opt.g || {});   // opt.g = 더 실을 전역(교재 판 = onf-api.js 의 ONF.api.EXEC)
-  vm.createContext(g); vm.runInContext(SW + '\n' + main, g);
+  vm.createContext(g);
+  g.ONF = Object.assign({}, g.ONF || {}); g.ONF.frame = Object.assign(share(g), g.ONF.frame || {});   // 🧷 onf-frame.js 는 껍데기 머리에서 실린다 — 2차 공용 손만(나머지는 각 검사 흉내)
+  vm.runInContext(SW + '\n' + main, g);
   const app = els.app;
   const R = {
     g, ls, els, calls, created, pop() { (handlers.popstate || []).slice().forEach((h) => h({})); },
@@ -676,7 +679,7 @@ t('🌤 과제 판 「교재 옆에」 정적 판(2026-10-31 넓히기 ②) — 
   R.postAs({ onf: 'auth-please' }, inner);
   const ce = R.g.document.createElement; R.g.document.createElement = (tag) => { const e = ce(tag); e.style.setProperty = (k, v) => { e.style[k] = v; }; e.style.removeProperty = (k) => { delete e.style[k]; }; e.blur = () => {}; return e; };
   const opened = [], execs = [];
-  R.g.ONF = { api: { EXEC: R.g.EXEC }, frame: { OUT_BOOK: 'https://app.ownify.co.kr/book/', fallBlocked: () => false, isAppOrigin: (o) => o === 'https://app.ownify.co.kr' || /googleusercontent\.com$/.test(o),
+  R.g.ONF = { api: { EXEC: R.g.EXEC }, frame: { ...R.g.ONF.frame, OUT_BOOK: 'https://app.ownify.co.kr/book/', fallBlocked: () => false, isAppOrigin: (o) => o === 'https://app.ownify.co.kr' || /googleusercontent\.com$/.test(o),
     outOpen: (el, u, cf, tok, back) => { opened.push({ el, u, cf, back }); return { stop() {}, stuck: () => false }; },
     openExec: (el, u) => { execs.push(u); el.src = u; return { stop() {}, stuck: () => false }; } } };
   const HREF = 'https://class.ownify.co.kr/?mode=share&t=Tok_1&fileId=FILEaaaaaaaa01&sheetName=E3';

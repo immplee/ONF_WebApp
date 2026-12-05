@@ -7,6 +7,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const share = require('./frame-share');   // 🧷 진짜 onf-frame.js 공용 손(sw·fp …) — index.html 이 ONF.frame 으로 부른다(2026-12-06 한 지붕 2차)
 
 let pass = 0, fail = 0;
 function t(label, fn) {
@@ -851,13 +852,15 @@ t('🚀 index.html — 홈 주소로 열 때만 열쇠(토큰 해시 · 토큰 �
   assert.ok(/preKey: preKey \}\);/.test(html) && /\} catch \(eK\) \{ preKey = ''; \}/.test(html), '⛔ 열쇠를 안 넘기거나 던질 때 빈 값이 아니다');
   const blk = html.slice(html.indexOf('var PREBOOK_ON'), html.indexOf('} catch (eK)'));
   const c = { q: new URLSearchParams(''), localStorage: { getItem: () => null, setItem() {} }, token: 'SECRETTOKEN', extra: [] };
-  vm.createContext(c); vm.runInContext(blk + '} catch (eK) { preKey = ""; }', c);
+  c.ONF = { frame: share(c) }; vm.createContext(c); vm.runInContext(blk + '} catch (eK) { preKey = ""; }', c);
   assert.ok(/^k[0-9a-z]+$/.test(c.preKey) && c.preKey.indexOf('SECRET') < 0, '⛔ 홈인데 열쇠가 없거나 토큰 글자가 샜다: ' + c.preKey);
+  let hh = 5381; for (const ch of 'SECRETTOKEN') hh = ((hh * 33) ^ ch.charCodeAt(0)) >>> 0;
+  assert.strictEqual(c.preKey, 'k' + hh.toString(36), '⛔ 열쇠 셈이 바뀌었다(이미 저장된 미리 판 기억을 못 찾는다)');
   const c2 = { q: new URLSearchParams('fileId=X'), localStorage: { getItem: () => null, setItem() {} }, token: 'SECRETTOKEN', extra: [] };
-  vm.createContext(c2); vm.runInContext(blk + '} catch (eK) { preKey = ""; }', c2);
+  c2.ONF = { frame: share(c2) }; vm.createContext(c2); vm.runInContext(blk + '} catch (eK) { preKey = ""; }', c2);
   assert.strictEqual(c2.preKey, '', '⛔ 교재 주소로 열었는데 열쇠를 넘겼다');
   const c3 = { q: new URLSearchParams('prebook=0'), localStorage: { m: {}, getItem(k) { return this.m[k] || null; }, setItem(k, v) { this.m[k] = v; } }, token: 'SECRETTOKEN', extra: [] };
-  vm.createContext(c3); vm.runInContext(blk + '} catch (eK) { preKey = ""; }', c3);
+  c3.ONF = { frame: share(c3) }; vm.createContext(c3); vm.runInContext(blk + '} catch (eK) { preKey = ""; }', c3);
   assert.strictEqual(c3.preKey, '', '⛔ prebook=0 인데 켰다');
 });
 
@@ -1000,7 +1003,7 @@ t('📱 폰 판 스위치 — 꺼져 있으면(opts.phone 없음) caps 에 phone
   s.send({ onf: 'openBook', href: E1, left: 0 }, s.homeInner);
   assert.ok(!s.panel().classList.contains('park') && s.H.st.length === 2, '⛔ 스위치가 꺼졌는데 판이 PC 판(판 칸 하나 · 🖥 2026-10-24)이 아니다');
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-  assert.ok(/phone: phoneOn !== '0'(, hooks: loadHooks)?(, preKey: preKey)? \}\);/.test(html) && /q\.get\('phonepanel'\)/.test(html) && /localStorage\.getItem\('onfPhonePanel'\)/.test(html), '⛔ index.html 이 스위치를 안 넘긴다(또는 기본 꺼짐 · 끄는 길 없음)');
+  assert.ok(/phone: phoneOn(, hooks: loadHooks)?(, preKey: preKey)? \}\);/.test(html) && /var phoneOn = ONF\.frame\.sw\('phonepanel', 'onfPhonePanel'\);/.test(html), '⛔ index.html 이 스위치를 안 넘긴다(또는 기본 꺼짐 · 끄는 길 없음 — 읽는 손 = onf-frame.js sw · 기본 켬은 frame-roof 가 잰다)');
 });
 
 console.log('[🔐 못 연 판 — 여러 계정 우회 반박 검토 🟡4 2026-10-16]');
@@ -1656,7 +1659,7 @@ t("H7' — caps: 스위치 켜면 swap:1 · 꺼짐이면 칸 없음(종전 글�
     const c = { URLSearchParams, location: { search, pathname: '/', href: 'https://class.ownify.co.kr/' + search }, navigator: { userAgent: 'x', platform: '', maxTouchPoints: 0 }, matchMedia: () => ({ matches: false }), document: { getElementById: () => ({}), querySelector: () => null },
       localStorage: { getItem: (k) => (k in st ? st[k] : null), setItem: (k, v) => { st[k] = String(v); }, removeItem: (k) => { delete st[k]; } },
       ONF: { frame: { getToken: () => 'TOK', tokenFromPath: () => '', hideToken() {}, mount: (el, src, o) => Object.assign(opts, o) }, api: { appUrl: (t, e) => 'X?' + e } } };
-    c.window = c;
+    c.window = c; Object.assign(c.ONF.frame, share(c));
     vm.createContext(c); vm.runInContext(html.slice(html.indexOf('var q = new URLSearchParams'), html.lastIndexOf('</script>')), c);
     return { opts, st };
   };
