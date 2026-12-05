@@ -132,6 +132,24 @@
      같은 출처의 딴 창(팝업)은 부모 사슬이 이 창에 안 닿는다. 학생 전체 화면 손 · 선생님 왼쪽 끝 쓸기(edgeOurs)가 같은 손 → ONF.frame.inside(2026-12-06) */
   function inside(w) { for (var i = 0; i < 8 && w; i++) { try { if (w.parent === global) return true; if (w.parent === w) return false; w = w.parent; } catch (e) { return false; } } return false; }
 
+  /* ⌨️ 키보드 재기 한 벌(2026-12-06 — 학생 mount sync · 선생님 폰 판 bookKb) — 액자(el)를 화면에 붙이고(①) 키보드 높이·윗선을 잰다(②).
+     보내기·「없음」 300ms 유예(B7)는 부른 쪽 몫(받는 창이 다르다). ⛔ 선생님 과제 판 hwKb 는 일부러 따로(KB_SLACK·밀기 없음 — 그 주석).
+     ① 붙이기(B4) — iOS 는 키보드가 뜬 동안 페이지 전체를 밀 수 있고, 그러면 앱의 고정 요소(입력창·화살표)가 통째로 화면 밖으로 나간다. 밀린 만큼 되민다.
+        ⚠️ 핀치줌(배율 2% 넘게) 중엔 풀어라 — 줌 팬과 싸우면 화면이 손가락을 쫓아다닌다.
+        🔍 배율이 1 근처(1~2%)인 핀치에서도 offsetTop 이 생겨 앱 전체가 10~23px 밀렸다(Peter 2026-11-28 「확대·축소할 때 엉뚱한 곳으로 튐」 전수 · a8d1e3b #119 —
+           그때 학생 sync 에만 들어가 선생님 bookKb 는 계속 밀었다 → 이 한 벌로) — 미는 건 배율이 거의 정확히 1 이고 키보드가 정말 떠 있을 때(액자 키 − 보이는 칸 × 배율 > KB_MIN)만.
+     ② 재기 — ⛔ innerHeight 로 되짚지 마라(B3: 크롬 iOS 는 키보드가 뜨면 주소창을 접어 innerHeight 가 ~120px 커지는데 iframe 높이는 그대로다).
+        ⛔ 아래끝(bottom) 기준으로 넘기지 마라(B6: 앱은 구글 래퍼 안 중첩 iframe 이라 아래끝이 ~40px 어긋난다 · **위끝은 어긋나지 않는다**).
+        KB_MIN 밑은 키보드가 아니다(B1 — 어림 금지, 실측만) · 윗선 = 액자 위끝에서 잰 px + 브라우저 보정 KB_SLACK. 핀치 중엔 모른다(0).
+     → { h: 키보드 높이(0 = 없음·모름), top: 윗선, y: 되민 px(0 = 안 밂) } */
+  function kbMeasure(vv, el) {
+    var s = vv.scale || 1, still = Math.abs(s - 1) < 0.02, r = el.getBoundingClientRect(), kt, h = 0, top = 0;
+    var y = still && Math.abs(s - 1) < 0.001 && (r.bottom - r.top) - vv.height * s > KB_MIN && vv.offsetTop > 0 ? vv.offsetTop : 0;
+    el.style.transform = y ? 'translateY(' + y + 'px)' : '';
+    if (still) { r = el.getBoundingClientRect(); kt = vv.offsetTop + vv.height; h = Math.round(r.bottom - kt); if (h < KB_MIN) h = 0; top = h > 0 ? Math.round(kt - r.top) + KB_SLACK : 0; }
+    return { h: h, top: top, y: y };
+  }
+
   /* ═══ 🧷 두 껍데기 한 지붕 2차(2026-12-06) — 학생 mount 와 선생님 껍데기(teacher/index.html)가 글자까지 같게 두 벌로 갖고 있던 손 ═══
      여기 한 벌 → ONF.frame.theme · sab · bk 로 내보낸다(선생님 쪽 옛 이름은 얇은 별칭 — 검사가 그 이름을 문다). 상태는 테마 묻는 창 목록 하나뿐. */
   /* 🌙 교재(다크 모드 2단계 · 2026-10-13)가 「무슨 색?」(themeAsk) → 지금 틀 색을 답하고, 홈이 색을 바꾸면 물었던 창에도 알린다.
@@ -874,30 +892,9 @@
       var el = kbAt()[0];
       if (el !== kbEl) { kbEl.style.transform = ''; kbEl = el; lastH = -1; lastTop = -1; }   // 📱 판이 보이거나 숨었다 — 옛 자리 밀림 풀고 새 자리에 다시 알린다
 
-      // ① 앱을 화면에 붙인다(B4) — iOS 는 키보드가 뜬 동안 페이지 전체를 밀 수 있고,
-      //    그러면 앱의 고정 요소(입력창·화살표)가 통째로 화면 밖으로 나간다. 밀린 만큼 되민다.
-      //    ⚠️ 핀치줌 중엔 풀어라 — 줌 팬과 싸우면 화면이 손가락을 쫓아다닌다.
-      var notZooming = Math.abs((vv.scale || 1) - 1) < 0.02;
-      //    🔍 배율이 1 근처(1~2%)인 핀치에서도 offsetTop 이 생겨 앱 전체가 10~23px 밀렸다(Peter 2026-11-28 「확대·축소할 때 엉뚱한 곳으로 튐」 전수) —
-      //       미는 건 배율이 거의 정확히 1 이고 키보드가 정말 떠 있을 때(액자 키 − 보이는 칸 × 배율 > KB_MIN)만. ⛔ innerHeight 로 재지 않는다(B3).
-      var er = el.getBoundingClientRect(), kbUp = (er.bottom - er.top) - vv.height * (vv.scale || 1) > KB_MIN;
-      el.style.transform = (notZooming && Math.abs((vv.scale || 1) - 1) < 0.001 && kbUp && vv.offsetTop > 0)
-        ? 'translateY(' + vv.offsetTop + 'px)' : '';
+      // ①② 앱을 화면에 붙이고(B4) 키보드를 잰다(B1·B3·B6) — 한 벌 = 위 kbMeasure(선생님 폰 판 bookKb 와 같은 손 · 숫자·까닭 주석은 그쪽)
+      var km = kbMeasure(vv, el), h = km.h, kbTopInFrame = km.top;
       if (diagEl) diagEl.style.transform = el.style.transform;
-
-      // ② 키보드를 잰다.
-      //    ⛔ innerHeight 로 되짚지 마라(B3) — 크롬 iOS 는 키보드가 뜨면 주소창을 접어
-      //      innerHeight 가 ~120px 커지는데 iframe 높이는 그대로다. 그 차이가 오차가 된다.
-      //    ⛔ 아래끝(bottom) 기준으로 넘기지 마라(B6) — 앱은 구글 래퍼 안 중첩 iframe 이라
-      //      아래끝이 ~40px 어긋난다. **위끝은 어긋나지 않는다.**
-      var h = 0, kbTopInFrame = 0;
-      if (notZooming) {
-        var r = el.getBoundingClientRect();
-        var kbTop = vv.offsetTop + vv.height;
-        h = Math.round(r.bottom - kbTop);
-        if (h < KB_MIN) h = 0;
-        kbTopInFrame = h > 0 ? Math.round(kbTop - r.top) + KB_SLACK : 0;
-      }
       if (diagEl) {
         diagEl.textContent = 'vvH ' + Math.round(vv.height) + ' / top ' + Math.round(vv.offsetTop)
           + ' / kb ' + h + ' / 선 ' + kbTopInFrame + (appWin ? ' / 연결됨' : ' / 대기');
@@ -2233,6 +2230,7 @@
     bk: { owner: bookOwner, ask: bookAsk, book: bookBook, mine: bookMine, can: bookCan, tabOf: bookTabOf, canView: bookCanView, cfOk: bookCfOk, opener: bookOpener, histSmall: histSmall, HIST_ID: HIST_ID },   // 📖 판 판정 손(상태 없음 · 2026-12-06 · 선생님 판도)
     /* 검사용으로만 낸다 — 순수 판정 함수라 창 없이 잴 수 있다. 화면 코드에서 부르지 마라. */
     _fromOurFrame: _fromOurFrame,
+    kbMeasure: kbMeasure,   // ⌨️ 키보드 재기 한 벌(2026-12-06 · 선생님 폰 판 bookKb 도 — #119 배율 규칙이 학생에만 있던 것)
     fp: fp, sw: sw,   // 🔑 창 지문 해시 · 🎚 기기 스위치 읽기(2026-12-06 · 학생 index.html·선생님 껍데기)
     ours: _fromOurFrame, inside: inside,   // 🔐 출처 자물쇠 공개 이름(2026-12-06) — ours(창, 액자) = 그 액자 후손 · inside(창) = 우리 액자 아무것의 후손(선생님 edgeOurs)
     isAppOrigin: isAppOrigin };   // 🌤 onf-load.js 도 같은 자물쇠

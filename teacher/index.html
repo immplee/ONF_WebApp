@@ -2057,9 +2057,7 @@ function bookPerf(sw, from, why) {
 }
 /* 📱 키보드 높이·밀림 보정 — **보이는 폰 판**에만(학생 껍데기 onf-frame.js sync 의 판 몫 · 숫자·순서는 그 파일 머리·B1~B7 주석이 정본 — 실기기에서 하나씩 깨져 가며 정한 값).
    교재가 새 탭(학생 껍데기)으로 열리던 때 받던 보정이라 판으로 옮기며 같이 가져왔다 — 없으면 아이폰에서 입력칸·화살표가 키보드에 가린다. 홈 액자는 종전대로 안 한다.
-   받는 곳 = 그 판 교재의 노크(frameHello) 창·출처('*' 금지). */
-var KB_UA = (window.navigator && navigator.userAgent) || '';
-var KB_SLACK = !/iPhone|iPad/.test(KB_UA) ? 0 : (/CriOS|EdgiOS|FxiOS/.test(KB_UA) ? 12 : 54);
+   받는 곳 = 그 판 교재의 노크(frameHello) 창·출처('*' 금지). 붙이기·재기 = onf-frame.js kbMeasure 한 벌(2026-12-06) · 보내기·「없음」 300ms 유예(B7)는 여기. */
 var kbEl = null, kbH = -1, kbTop = -1, kbZero = null;
 function kbSend(p, h, top) {
   if (!p || !p.kb || (h === kbH && top === kbTop)) return;
@@ -2067,16 +2065,10 @@ function kbSend(p, h, top) {
   try { p.kb.postMessage({ onf: 'kbH', h: h, top: top }, p.ko); } catch (e) {}
 }
 function bookKb() {
-  var vv = window.visualViewport, p = phone() ? bookShown() : null, el = p ? p.el : null, h = 0, top = 0, r, kt;
+  var vv = window.visualViewport, p = phone() ? bookShown() : null, el = p ? p.el : null, m, h, top;
   if (el !== kbEl) { if (kbEl) kbEl.style.transform = ''; kbEl = el; kbH = -1; kbTop = -1; }   // 판이 보이거나 숨었다 — 옛 자리 밀림 풀고 새 자리에 다시 알린다
-  if (!vv || !el) return;
-  var still = Math.abs((vv.scale || 1) - 1) < 0.02;   // 핀치줌 중엔 안 민다(B4)
-  el.style.transform = (still && vv.offsetTop > 0) ? 'translateY(' + vv.offsetTop + 'px)' : '';
-  if (still) {                                         // 위끝 기준(B6) · innerHeight 로 되짚지 않는다(B3)
-    r = el.getBoundingClientRect(); kt = vv.offsetTop + vv.height;
-    h = Math.round(r.bottom - kt); if (h < 60) h = 0;
-    top = h > 0 ? Math.round(kt - r.top) + KB_SLACK : 0;
-  }
+  if (!vv || !el || !(window.ONF && ONF.frame && ONF.frame.kbMeasure)) return;
+  m = ONF.frame.kbMeasure(vv, el); h = m.h; top = m.top;   // ⌨️ 붙이기(B4 · 배율 거의 정확히 1 + 키보드 뜸일 때만 — 1~2% 핀치엔 안 민다 #119)·재기(B1·B3·B6·브라우저 보정) 한 벌 = onf-frame.js kbMeasure
   if (h > 0) { clearTimeout(kbZero); kbZero = null; kbSend(p, h, top); }
   else if (kbH !== 0 && !kbZero) kbZero = setTimeout(function () { kbZero = null; kbSend(phone() ? bookShown() : null, 0, 0); }, 300);   // 「키보드 없음」은 300ms 유지될 때만(B7)
 }

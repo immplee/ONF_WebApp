@@ -129,4 +129,34 @@ t('⛔ 두 껍데기가 한 벌을 부른다 — 선생님 edge 출처 = isAppOr
   assert.ok(!/5381/.test(SRC.replace(/function fp\(x\) \{[^\n]*/, '')), '⛔ onf-frame.js 에 지문 셈이 두 벌');
 });
 
+/* ⌨️ kbMeasure — 붙이기(B4 · 배율 거의 1 + 키보드 뜸만 — #119)·재기(B1·B3·B6·브라우저 보정) 한 벌 · 학생 sync·선생님 bookKb 둘 다 */
+const IPH = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1', AND = 'Mozilla/5.0 (Linux; Android 15) Chrome/141.0 Mobile';
+const kbEl = () => ({ style: { transform: '' }, getBoundingClientRect() { const y = (/translateY\((\d+)px\)/.exec(this.style.transform) || [0, 0])[1] * 1; return { top: y, bottom: 844 + y }; } });
+function kbCheck(mk) {
+  const ip = mk(IPH), an = mk(AND);
+  let el = kbEl(), m = ip.kbMeasure({ scale: 1.012, offsetTop: 10, height: 834 }, el);
+  assert.ok(el.style.transform === '' && m.y === 0 && m.h === 0, '⛔ 1~2% 핀치에 밀었다(#119)');
+  el = kbEl(); m = ip.kbMeasure({ scale: 1.012, offsetTop: 30, height: 500 }, el);
+  assert.strictEqual(el.style.transform, '', '⛔ 키보드가 떠 있어도 1.2% 핀치 중엔 안 민다(#119 배율 거의 정확히 1)');
+  el = kbEl(); m = ip.kbMeasure({ scale: 1.0005, offsetTop: 10, height: 834 }, el);
+  assert.strictEqual(el.style.transform, '', '⛔ 키보드 없이 생긴 offsetTop(0.05% 핀치)에 밀었다(#119 키보드가 정말 떠 있을 때만)');
+  el = kbEl(); m = ip.kbMeasure({ scale: 1, offsetTop: 30, height: 500 }, el);
+  assert.deepStrictEqual([el.style.transform, m.y, m.h, m.top], ['translateY(30px)', 30, 344, 554], '키보드(사파리 +54)');
+  el = kbEl(); m = an.kbMeasure({ scale: 1, offsetTop: 0, height: 500 }, el);
+  assert.deepStrictEqual([el.style.transform, m.h, m.top], ['', 344, 500], '안드로이드 보정 0 · 밀림 없음');
+  el = kbEl(); el.style.transform = 'translateY(30px)'; m = ip.kbMeasure({ scale: 1.5, offsetTop: 200, height: 300 }, el);
+  assert.ok(el.style.transform === '' && m.h === 0, '핀치(≥2%) = 풀고 모름');
+  el = kbEl(); m = ip.kbMeasure({ scale: 1, offsetTop: 0, height: 790 }, el);
+  assert.ok(m.h === 0 && el.style.transform === '', 'KB_MIN 밑(단축 막대 54) = 키보드 아님');
+}
+t('⌨️ kbMeasure — 1~2% 핀치엔 안 민다 · 키보드면 되밀고 높이·윗선(사파리 +54 · 안드로이드 0) · 핀치 중 풀기 · KB_MIN 밑 0', () => kbCheck((ua) => share({ navigator: { userAgent: ua } })));
+t('⌨️ kbMeasure 변이 — #119 규칙을 빼면(= 옛 선생님 bookKb) 빨갛다', () => mutant('#119 빼기 = 옛 선생님 bookKb', 'still && Math.abs(s - 1) < 0.001 && (r.bottom - r.top) - vv.height * s > KB_MIN && vv.offsetTop > 0', 'still && vv.offsetTop > 0', (s) => s, (s) => kbCheck((ua) => share({ navigator: { userAgent: ua } }, s))));
+t('⌨️ 두 쪽이 한 벌을 부른다 — 학생 sync · 선생님 bookKb · 선생님 과제 판 hwKb 는 일부러 따로(밀기 없음)', () => {
+  const sync = SRC.slice(SRC.indexOf('    function sync() {'), SRC.indexOf('    function sync() {') + 1600);
+  assert.ok(/var km = kbMeasure\(vv, el\), h = km\.h, kbTopInFrame = km\.top;/.test(sync) && !/translateY/.test(sync), '학생 sync');
+  const bk = TSRC.slice(TSRC.indexOf('function bookKb() {'), TSRC.indexOf('function hwKbSend'));
+  assert.ok(/m = ONF\.frame\.kbMeasure\(vv, el\);/.test(bk) && !/translateY|KB_SLACK/.test(bk) && !/var KB_SLACK/.test(TSRC), '선생님 bookKb');
+  assert.ok(/function hwKb\(\) \{[\s\S]*?top = h > 0 \? Math\.round\(kt - r\.top\) : 0;/.test(TSRC), '⛔ 과제 판 hwKb 를 건드렸다(KB_SLACK·밀기 없음이 맞다)');
+});
+
 console.log('\n' + pass + '개 통과, ' + fail + '개 실패'); process.exit(fail ? 1 : 0);

@@ -6,7 +6,7 @@
    ⛔ 다른 손(openApp·outOpen·openExec·WORKER·OUT_BOOK …)은 안 담는다 — 「onf-frame.js 를 못 받았으면 종전 길」을 재는 검사의 흉내를 안 바꾼다. */
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const SRC = fs.readFileSync(path.join(__dirname, '..', 'assets', 'onf-frame.js'), 'utf8');
-const PICK = ['theme', 'sab', 'bk', 'ours', 'inside', 'isAppOrigin', 'fp', 'sw'];
+const PICK = ['theme', 'sab', 'bk', 'ours', 'inside', 'isAppOrigin', 'fp', 'sw', 'kbMeasure'];
 module.exports = function share(g, src) {
   g = g || {};
   const W = vm.isContext(g) ? vm.runInContext('globalThis', g) : g;   // 이미 vm 창이면 그 창 자체(검사 조각이 보는 window 와 같은 것 — vm 은 창 안에서 바탕 객체 대신 이걸 준다)
