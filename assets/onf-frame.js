@@ -1910,8 +1910,7 @@
        처음 판(#app)은 첫 갈아타기에 비운다(안 보이는 채 옛 학생을 따라가며 일하지 않게 · 선생님 껍데기 교재 칸 .onf-extbk 도 숨김).
        겹 액자에 .onf-extbk 를 단다 — 선생님 껍데기 mode=hwext 의 보이는 칸 맞춤(hwx · TV 위 띠)이 같은 이름을 잡는다. ⛔ 말은 이 겹 액자 창·우리 판 출처만 받는다. */
     var MH_BLANK_MS = 90000;   // 처음 판 비우기 유예(아래 mhOld)
-    var MH = { bk: null, hx: null, old: false, side: '', fresh: false };   // fresh = 이번 go 가 판을 새로 읽기 시작했다(갈아타는 중 덮개 · MON)
-    var MH_ = MH;   // side = 수업 자료 판이 마지막으로 보이게 한 옆 교재('' = 숨김) — go 로 다른 화면에 갔다 돌아와도 그대로(그 판은 다시 안 읽어 extBook 을 다시 안 보낸다)
+    var MH = { bk: null, hx: null, old: false, side: '', fresh: false };   // side = 수업 자료 판이 마지막으로 보이게 한 옆 교재('' = 숨김) — go 로 다른 화면에 갔다 돌아와도 그대로(그 판은 다시 안 읽어 extBook 을 다시 안 보낸다) · fresh = 이번 go 가 판을 새로 읽기 시작했다(갈아타는 중 덮개 · MON)
     function mhBox(z) {
       var box = doc.createElement('div'), el = doc.createElement('iframe');
       box.className = 'onf-extbk onf-monbox'; box.style.cssText = 'position:fixed;inset:0;z-index:' + z + ';background:var(--bg,#1d1712);visibility:hidden';
@@ -2023,12 +2022,20 @@
          ⚠️ 이 덮개는 beat 의 cov 로 알리지 않는다 — 알리면 선생님 판이 「갇혔다」(_monHeal)로 읽고 같은 go 를 다시 보내 그리기 전에 걷혔다. */
       var GO_COV_MS = 15000;
       var covOn = function (why) { clearTimeout(covT); covT = 0; if (!cov) cov = covMake(); monLog('moncov ' + why); };
-      var goCover = function () { covOn('go'); clearTimeout(covGo); covGo = setTimeout(function () { covGo = 0; uncover(); }, GO_COV_MS); };
+      /* ⚠️ 말(bookHi·title)만으로는 안 걷는다 — 구글 교재 판은 그 말을 **읽는 도중**(그리기 전)에 보낸다(구멍 점검 2026-12-05) →
+         그 액자가 다 읽혔다(load · 안 문서 onload 그리기가 끝난 뒤 온다)까지 둘 다 와야 0.3초 뒤 걷는다. covSig = 말 · covLd = 다 읽힘. */
+      var covSig = false, covLd = false;
+      var covVis = function (x) { return x && x.box.style.visibility !== 'hidden'; };
+      var covTry = function () { if (covGo && covSig && covLd) { clearTimeout(covGo); covGo = setTimeout(function () { covGo = 0; uncover(); }, 300); } };
+      var goCover = function () {
+        covOn('go'); covSig = covLd = false; clearTimeout(covGo); covGo = setTimeout(function () { covGo = 0; uncover(); }, GO_COV_MS);
+        [MH.bk, MH.hx].forEach(function (x) { if (x && x.el && !x.covL) { x.covL = 1; x.el.addEventListener('load', function () { if (covGo && covVis(x)) { covLd = true; covTry(); } }); } });
+      };
       global.addEventListener('message', function (ev) {
         var d = ev && ev.data; if (!covGo || !d || typeof d !== 'object' || !isAppOrigin(ev.origin)) return;
         if (d.onf !== 'bookHi' && d.onf !== 'outDrawn' && d.onf !== 'title') return;
-        if (![MH.bk, MH.hx].some(function (x) { return x && x.box.style.visibility !== 'hidden' && mhIn(ev.source, x.el); })) return;
-        clearTimeout(covGo); covGo = setTimeout(function () { covGo = 0; uncover(); }, 300);
+        if (![MH.bk, MH.hx].some(function (x) { return covVis(x) && mhIn(ev.source, x.el); })) return;
+        covSig = true; covTry();
       });
       var beat = function () { monPost(cov && !covGo ? { k: 'beat', key: myKey, cov: 1 } : { k: 'beat', key: myKey }); };   // cov = 로고에 덮여 있다 — 이 화면 판이 앞에 보이면 걷어 간다(갇힘 되살리기 · 2026-11-25)
       var uncover = function () { clearTimeout(covT); covT = 0; clearTimeout(covGo); covGo = 0; if (cov) { try { cov.remove(); } catch (e) {} cov = null; monLog('monuncov'); } };   // ⚠️ 못 걷어도 go 는 계속(던지면 갈아타기를 통째로 잃는다)
