@@ -25,6 +25,15 @@ t('①-2 카드 누름 → 옆 교재 그 대사 · 체크한 낱말 범위(w0·
   c.hwFbRelay({ onf: 'hwFb', go: { row: 9, sheet: 'E1', w0: 2, w1: 5, x: 1 } });
   assert.deepStrictEqual(JSON.parse(JSON.stringify(c.hwBk.win.sent[0][0])), { onf: 'fbBook', go: { row: 9, sheet: 'E1', w0: 2, w1: 5 } });
 });
+t('①-3 ↕️ 여러 줄 체크 다음 줄들(xs) — 꼴 맞는 것만 · 8줄까지 · 한 줄 체크엔 없음(Ownify 2026-12-05)', () => {
+  const c = run(); c.hwBk = { win: win(), origin: 'https://book.example' };
+  c.hwFbRelay({ onf: 'hwFb', on: 1, items: [{ id: 'a', row: 3, w0: 2, w1: 6, xs: [[4, 0, 5], [5, 0, 2], ['x', 1, 2], [6, 3, 1], [7, 0, 999]].concat(Array(10).fill([8, 0, 1])) }, { id: 'b', row: 9, w0: 0, w1: 1 }] });
+  const it = c.hwBk.win.sent[0][0].items;
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(it[0].xs)), [[4, 0, 5], [5, 0, 2]].concat(Array(6).fill([8, 0, 1])), '⛔ 다음 줄 거르기');
+  assert.ok(!('xs' in it[1]), '⛔ 한 줄 체크에 빈 xs');
+  c.hwFbBack({ onf: 'fbPick', row: 3, w0: 2, w1: 6, xs: [[4, 0, 5], [-1, 0, 1]], text: 'a b', sheet: 'E1' }); c.hwFbBack({ onf: 'fbPick', row: 3, w0: 2, w1: 6, xs: 'evil', text: 'a', sheet: 'E1' });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(c.hwWin.sent[0][0].xs)), [[4, 0, 5]]); assert.ok(!('xs' in c.hwWin.sent[1][0]));
+});
 t('② 교재가 늦게 노크 → 마지막 목록만 다시(댓글은 다시 안 보냄)', () => {
   const c = run(); c.hwBk = { win: win(), origin: 'https://book.example' };
   c.hwFbRelay({ on: 1, items: [], cmt: [{ id: 'k1', row: 3, sheet: 'E1', text: '💬' }] });
