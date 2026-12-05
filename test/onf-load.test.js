@@ -400,5 +400,14 @@ t('새로고침(navigation type reload)이면 막을 안 그린다 — 처음 �
   const old = T(env({})); assert.strictEqual(old.isReload({ navigation: { type: 1 } }), true, '옛 사파리 TYPE_RELOAD'); assert.strictEqual(old.isReload({ navigation: { type: 0 } }), false); assert.strictEqual(old.isReload(undefined), false);
 });
 
+t('⏳ 대기 화면 한 지붕 face(2026-12-05 Peter 「갈색에 가운데 주황 로고」) — 바탕 갈색 고정(다크 모드 무관) · 가운데 · 홈 로고와 같은 글자·같은 주황 · 그리기 전 막을 안 만든다(lazy)', () => {
+  const s = env({ lazy: true }), el = mkEl('div');
+  s.g.ONF.load.face(el);
+  assert.strictEqual(el.style.background, '#1E1611', '바탕이 로딩 화면 갈색이 아니다');
+  assert.ok(el.style.display === 'flex' && el.style.alignItems === 'center' && el.style.justifyContent === 'center', '가운데가 아니다');
+  assert.ok(/^<svg viewBox="60 60 712\.7 118\.7"[^>]*fill:#D2691E/.test(el.innerHTML) && (el.innerHTML.match(/<path/g) || []).length >= 6, '주황 워드마크(홈 로고 글자)가 아니다 ' + el.innerHTML.slice(0, 120));
+  assert.strictEqual(s.body.kids.length, 0, 'lazy 문서에 로딩 막을 그렸다(확장 창 껍데기를 가린다)');
+});
+
 console.log('\n' + pass + '개 통과, ' + fail + '개 실패');
 process.exit(fail ? 1 : 0);
