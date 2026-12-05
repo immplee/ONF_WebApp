@@ -2016,7 +2016,11 @@
     }
     if (monIs) global.addEventListener('message', mhMsg);
     if (MCH && monIs) {
-      var myKey = monKey(global.location.href), cov = null, covT = 0, covGo = 0;
+      /* 🔑 이 창 열쇠의 학생 토큰(t) — 주소창 토큰은 hideToken 이 이미 지웠다(이 탭 sessionStorage 에만 남음) → 그대로 읽으면 열쇠가 「share|파일|」(빈 t)이라
+         선생님 판이 보내는 idle·go 열쇠(「share|파일|학생」)와 영영 안 맞았다: 갈아 끼우는 동안 대기(swap)·같은 학생 go 가 헛돌았다(Peter 2026-12-05 실측 — 맥 크롬 beat 가 빈 t).
+         ⛔ localStorage 는 안 본다(탭끼리 같이 쓴다 — 마지막에 연 다른 학생일 수 있다). */
+      var selfUrl = function () { var h = String(global.location.href || ''); try { var u = new URL(h); if (!u.searchParams.get('t')) { var tk = ''; try { tk = global.sessionStorage.getItem(TOKEN_KEY) || ''; } catch (e2) {} if (tk) { u.searchParams.set('t', tk); h = u.href; } } } catch (e) {} return h; };
+      var myKey = monKey(selfUrl()), cov = null, covT = 0, covGo = 0;
       /* ⏳ 덮개 얼굴 = 대기 화면 한 지붕(onf-load.js ONF.load.face — 홈페이지 로딩과 같은 갈색·주황 글자 · Peter 2026-12-05) · 그 파일이 안 실린 문서는 종전 아이콘 */
       var covMake = function () {
         var c = doc.createElement('div'); c.id = 'onfMonIdle';

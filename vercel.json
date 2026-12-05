@@ -68,6 +68,22 @@
       ],
       "destination": "https://class.ownify.co.kr/",
       "permanent": false
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "script.ownify.co.kr"
+        },
+        {
+          "type": "query",
+          "key": "ext",
+          "value": "1"
+        }
+      ],
+      "destination": "https://class.ownify.co.kr/",
+      "permanent": false
     }
   ],
   "headers": [

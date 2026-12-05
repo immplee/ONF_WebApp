@@ -171,6 +171,36 @@ function monPair() {
   const t = env(Object.assign({}, tm));
   return { m, t, TO, app, rep };
 }
+t('🔑 주소창 토큰이 지워진 확장 창(hideToken) = 이 탭 sessionStorage 토큰으로 열쇠 · 그 학생 idle 에 덮고 · 같은 학생 go 는 다시 안 읽음 · ⛔ localStorage(다른 탭 학생)는 안 씀 (Peter 2026-12-05 「다른 학생 자료로 옮기면 연결 안 됨 · 홈으로 나가도 대기 화면 안 떠」)', () => {
+  const mk = (ss, ls) => {
+    const BC = bus(), TO = [], app = [], rep = [];
+    const tm = { setTimeout: (f, ms) => { TO.push([f, ms]); return TO.length; }, clearTimeout: (i) => { if (TO[i - 1]) TO[i - 1][0] = () => {}; }, setInterval: () => 0, BroadcastChannel: BC, URL };
+    const MU = 'https://class.ownify.co.kr/?mode=share&fileId=A&sheetName=E1&ttok=x&ext=1';   // t 없음 = hideToken 뒤
+    const st = (o) => ({ getItem: (k) => (k in o ? o[k] : null), setItem() {}, removeItem() {} });
+    const m = env(Object.assign({}, tm, { sessionStorage: st(ss), localStorage: st(ls), location: { search: MU.slice(MU.indexOf('?')), pathname: '/', href: MU, replace: (u) => rep.push(u) } }));
+    m.doc.body = { appendChild: (x) => app.push(x) };
+    const t = env(Object.assign({}, tm));
+    return { m, t, TO, app, rep };
+  };
+  const p = mk({ onfTok: 'T1' }, {}), book = p.t.frame(p.t.g);
+  p.t.send({ onf: 'monitorHello' }, book, OUT);
+  assert.deepStrictEqual(last(book), [{ onf: 'monState', key: 'share|A|T1' }, OUT], '⛔ 창 열쇠에 학생 토큰이 없다(선생님 판 idle·go 와 영영 안 맞는다)');
+  p.t.send({ onf: 'monIdle', url: 'https://class.ownify.co.kr/?t=T1&mode=share&fileId=A&ttok=x&ext=1', why: 'swap' }, book, OUT);
+  const c = p.TO.filter((x) => x[1] === 1500).pop(); assert.ok(c, '⛔ 보이던 학생이 떠났는데(갈아 끼움·홈) 대기 화면 시계가 없다'); c[0]();
+  assert.strictEqual(p.app.length, 1, '⛔ 대기 화면을 안 덮었다');
+  p.t.send({ onf: 'monGo', url: 'https://class.ownify.co.kr/?t=T1&mode=share&fileId=A&ttok=x&ext=1' }, book, OUT);
+  assert.strictEqual(p.rep.length, 0, '⛔ 같은 학생인데 창을 다시 읽었다');
+  const q = mk({}, { onfTok: 'OTHER' }), b2 = q.t.frame(q.t.g);
+  q.t.send({ onf: 'monitorHello' }, b2, OUT);
+  assert.deepStrictEqual(last(b2), [{ onf: 'monState', key: 'share|A|' }, OUT], '⛔ 탭끼리 같이 쓰는 localStorage 토큰(다른 학생)을 열쇠에 넣었다');
+});
+t('🌐 확장 창 주소(script.ownify.co.kr/?…ext=1 · fileId 있어도) = class 로 넘긴다 — 선생님 껍데기와 같은 출처라야 BroadcastChannel(onf-mon)이 닿는다(Peter 2026-12-05 · 종전 fileId 있으면 script 에 머물러 창 소리가 영영 안 갔다)', () => {
+  const R = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'vercel.json'), 'utf8')).redirects;
+  const hit = (host, q) => R.find((r) => r.source === '/' && r.has.some((h) => h.type === 'host' && h.value === host) && r.has.filter((h) => h.type === 'query').every((h) => q[h.key] === h.value) && !(r.missing || []).some((m) => m.type === 'query' && m.key in q));
+  const r = hit('script.ownify.co.kr', { mode: 'share', fileId: 'F', ttok: 'x', ext: '1' });
+  assert.ok(r && /^https:\/\/class\.ownify\.co\.kr\/$/.test(r.destination), '⛔ 확장 창이 script 출처에 남는다');
+  assert.ok(!hit('script.ownify.co.kr', { fileId: 'F', sheetName: 'E1' }), '⛔ 학생 교재(fileId · ext 없음)까지 옮겼다');
+});
 t('창 소리(beat)를 들은 선생님 껍데기 = monHello 한 판에 monState(key) · monGo(다른 화면) = 창이 그 주소로 갈아탐 · 같은 화면이면 그대로 · ⛔ 남의 주소는 안 나름', () => {
   const p = monPair(), book = p.t.frame(p.t.g);
   p.t.send({ onf: 'monitorHello' }, book, OUT);
