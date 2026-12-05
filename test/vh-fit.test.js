@@ -16,17 +16,18 @@ const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebK
 function setup(o) {
   o = Object.assign({ ua: IPAD, L: 1024, I: 1024, V: 1024, scale: 1 }, o || {});
   const WL = {}, VL = {}, cls = new Set();
-  const root = { get clientHeight() { return o.L; }, style: { height: '' }, classList: { toggle(c, on) { if (on) cls.add(c); else cls.delete(c); } }, setAttribute() {} };
+  const root = { get clientHeight() { return o.L; }, getBoundingClientRect: () => ({ bottom: o.R == null ? o.L : o.R }), style: { height: '' }, classList: { toggle(c, on) { if (on) cls.add(c); else cls.delete(c); } }, setAttribute() {} };
   const doc = { hidden: false, documentElement: root, body: null, addEventListener() {}, getElementById: () => null, querySelectorAll: () => [] };
   const g = { URL, document: doc, location: { origin: 'https://class.ownify.co.kr', pathname: '/', search: '', href: 'https://class.ownify.co.kr/' },
-    navigator: { userAgent: o.ua, maxTouchPoints: 5, sendBeacon: () => true }, localStorage: null, sessionStorage: null,
+    navigator: { userAgent: o.ua, maxTouchPoints: 5, sendBeacon: (u, b) => { (o.beacons = o.beacons || []).push(b); return true; } }, localStorage: null, sessionStorage: null,
     get innerHeight() { return o.I; }, innerWidth: 1366,
-    visualViewport: { get height() { return o.V; }, get scale() { return o.scale; }, offsetTop: 0, addEventListener(k, f) { (VL[k] = VL[k] || []).push(f); } },
+    visualViewport: { get height() { return o.V; }, get scale() { return o.scale; }, get offsetTop() { return o.O || 0; }, addEventListener(k, f) { (VL[k] = VL[k] || []).push(f); } },
     addEventListener(k, f) { (WL[k] = WL[k] || []).push(f); }, removeEventListener() {}, setTimeout() { return 1; }, clearTimeout() {}, setInterval() { return 1; }, Promise, JSON, Array, String, Math };
   g.window = g; vm.createContext(g);
   vm.runInContext(FSRC, g, { filename: 'onf-frame.js' });
   const set = (v) => { Object.assign(o, v); (VL.resize || []).forEach((f) => f()); (WL.resize || []).forEach((f) => f()); };
-  return { o, root, cls, set, h: () => root.style.height, on: () => cls.has('onf-vcut') };
+  const scroll = (v) => { Object.assign(o, v); (VL.scroll || []).forEach((f) => f()); (WL.scroll || []).forEach((f) => f()); };
+  return { o, root, cls, set, scroll, vgap: () => (o.beacons || []).filter((b) => /vgap/.test(b)), h: () => root.style.height, on: () => cls.has('onf-vcut') };
 }
 
 console.log('[📐 보이는 키 맞춤 — vhFit]');
@@ -73,6 +74,16 @@ t('두 껍데기 CSS — 표식이 달린 동안 body 가 고정 요소(교재 �
   const css = fs.readFileSync(path.join(ROOT, 'assets', 'onf-ui.css'), 'utf8'), th = fs.readFileSync(path.join(ROOT, 'teacher', 'index.html'), 'utf8');
   assert.match(css, /html\.onf-vcut body \{ contain: layout; \}/, '⛔ 학생 껍데기 CSS 에 규칙이 없다');
   assert.match(th, /html\.onf-vcut body \{ contain:layout; \}/, '⛔ 선생님 껍데기 CSS 에 규칙이 없다');
+});
+t('🔭 바탕 드러남(2026-12-05) — 보이는 창 바닥이 html 바닥보다 아래면 vgap 한 줄 · 붙어 있으면 없음 · 30초 안엔 한 줄', () => {
+  const s = setup({ L: 1024, I: 892, V: 892 });   // 못 박힘(892) · html 바닥 892
+  s.o.R = 892; s.scroll({ O: 0 });
+  assert.strictEqual(s.vgap().length, 0, '⛔ 바탕이 안 보이는데 적었다');
+  s.scroll({ O: 132 });                            // 보이는 창이 132 내려감 → 바닥 1024 > html 892
+  assert.strictEqual(s.vgap().length, 1, '⛔ 바탕이 보이는데 안 적었다');
+  assert.match(s.vgap()[0], /vgap s\d+ o132 I892 V892 L1024 h892 r892 a-1/, '⛔ 잰 값 모양: ' + s.vgap()[0]);
+  s.scroll({ O: 100 });
+  assert.strictEqual(s.vgap().length, 1, '⛔ 30초 안에 또 적었다');
 });
 
 console.log('\n' + pass + '개 통과, ' + fail + '개 실패');
