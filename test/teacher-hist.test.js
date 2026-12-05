@@ -8,6 +8,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const share = require('./frame-share');   // 🧷 진짜 onf-frame.js 공용 손(theme·sab·bk …) — 껍데기가 ONF.frame 으로 부른다(2026-12-06 한 지붕 2차)
 
 const src = fs.readFileSync(path.join(__dirname, '..', 'teacher', 'index.html'), 'utf8');
 const A = src.indexOf('/* onf-hist:begin */'), B = src.indexOf('/* onf-hist:end */');
@@ -49,6 +50,7 @@ function run(opt) {
   const c = { window: { addEventListener(tp, f) { L[tp].push(f); }, dispatchEvent(e) { L.popstate.forEach((f) => f(e)); } }, history: H, appWin, appOrigin: ORIGIN,
     PopStateEvent: function (tp, o) { this.type = tp; this.state = o && o.state; } };
   if (opt.late) c.hwHistLate = () => opt.late.on;   // 👆 손짓 밖 흉내(진짜는 onf-hwbook 블록 navigator.userActivation)
+  c.ONF = { frame: share(c) };
   vm.createContext(c);
   vm.runInContext(HELP + '\n' + src.slice(A, B), c, { filename: 'onf-hist-block' });
   const R = { H, sent, appWin, c,
@@ -562,7 +564,7 @@ t('「다른 계정으로」는 지금처럼 칸을 지운다 — 열쇠도 같�
 });
 
 t('🔙 줄 안 차례 — 되살릴 때 판 칸이 먼저 줄에 서도 홈 칸은 그 아래로 · 판 칸의 n(아래 홈 칸 수) +1 (Peter 2026-11-11 「뒤로 = 켠 순서 역순」)', () => {
-  const c = vm.createContext({ history: { state: null, pushState() {} } });
+  const c0 = { history: { state: null, pushState() {} } }; c0.ONF = { frame: share(c0) }; const c = vm.createContext(c0);
   vm.runInContext(HELP + '\nfunction hwHistLate() { return true; }', c);
   vm.runInContext("histPush({ onfBook: 1, n: 0, bd: 1 }); histPush({ onfBook: 1, n: 0, bd: 2, lg: 1 }); histPush({ onfHist: 'peek', s: {}, n: 1 }); histPush({ onfHist: 'in', s: {}, n: 1, b: 1, bd: 3 });", c);
   assert.deepStrictEqual(JSON.parse(vm.runInContext('JSON.stringify(histQ.map(function (x) { return [x.onfHist || "book", x.n]; }))', c)), [['peek', 1], ['book', 1], ['book', 1], ['in', 1]], '⛔ 홈 칸이 판 칸 위에 섰다(또는 판 안쪽 칸까지 내렸다)');

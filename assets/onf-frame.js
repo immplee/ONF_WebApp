@@ -129,6 +129,60 @@
     return false;
   }
 
+  /* ═══ 🧷 두 껍데기 한 지붕 2차(2026-12-06) — 학생 mount 와 선생님 껍데기(teacher/index.html)가 글자까지 같게 두 벌로 갖고 있던 손 ═══
+     여기 한 벌 → ONF.frame.theme · sab · bk 로 내보낸다(선생님 쪽 옛 이름은 얇은 별칭 — 검사가 그 이름을 문다). 상태는 테마 묻는 창 목록 하나뿐. */
+  /* 🌙 교재(다크 모드 2단계 · 2026-10-13)가 「무슨 색?」(themeAsk) → 지금 틀 색을 답하고, 홈이 색을 바꾸면 물었던 창에도 알린다.
+     교재는 따르기만 한다(색을 알리지 않는다) — 선생님 홈처럼 액자 저장소가 다른 곳에서 연 교재도 홈과 같은 색이 된다.
+     받는 곳 = 물은 그 창·그 출처(부른 쪽 자물쇠를 지난 창 · '*' 금지) · 최근 넷만 기억. 한 쪽(창)에 한 목록 — 학생 mount·선생님 껍데기 둘 다 이 손. */
+  var themeAskers = [];
+  function themeNow() { return global.document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'; }
+  function themeAsk(ev) {
+    try { ev.source.postMessage({ onf: 'theme', v: themeNow() }, ev.origin); } catch (e) {}
+    themeAskers = themeAskers.filter(function (a) { return a.w !== ev.source; }).concat([{ w: ev.source, o: ev.origin }]).slice(-4);
+  }
+  function themeTell() { themeAskers.forEach(function (a) { try { a.w.postMessage({ onf: 'theme', v: themeNow() }, a.o); } catch (e) {} }); }
+  /* 🌙 화면 색 받는 손(안쪽 홈이 알린다) — 틀·판 둘레·「불러오는 중」·📱 상태 막대(theme-color)를 같은 색으로 · 다음에 열 때 머리 스크립트가 그리기 전에 쓴다(onfTheme). 아는 값만.
+     ⛔ 머리의 그리기 전 인라인 다크 스크립트(index.html · teacher/index.html)는 따로다 — 이 파일보다 먼저 돈다. */
+  function themeSet(v) {
+    if (v !== 'dark' && v !== 'light') return;
+    var d = global.document; d.documentElement.setAttribute('data-theme', v);
+    var tc = d.querySelector('meta[name=theme-color]'); if (tc) tc.setAttribute('content', v === 'dark' ? '#1E1611' : '#fdfbf7');
+    try { global.localStorage.setItem('onfTheme', v); } catch (e) {}
+    themeTell();
+  }
+  /* 📐 아이폰 홈 막대(밑 가로줄) 몫 px — 홈은 액자 안이라 env(safe-area-inset-bottom) 가 0 일 수 있다 → 맨 위 창(껍데기)에서 재서 caps 에 sab 로 싣는다(Ownify ONF_Dash_Engine --onf-sab · 아래 탭 막대 · 2026-11-20). 0 이면 칸 없음(종전 글자 그대로) · 학생 mount caps · 선생님 껍데기 caps */
+  function sabNow() {
+    var d = global.document, gcs = global.getComputedStyle; if (!d || !d.body || typeof gcs !== 'function') return 0;
+    var el = d.createElement('div'), v = 0; el.style.cssText = 'position:fixed;left:0;bottom:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-bottom:env(safe-area-inset-bottom,0px)';
+    try { d.body.appendChild(el); v = Math.round(parseFloat(gcs(el).paddingBottom) || 0); } catch (e) {} try { d.body.removeChild(el); } catch (e2) {}
+    return v > 0 && v <= 60 ? v : 0;
+  }
+  /* 📖 판 판정 손(상태 없음) — 판 객체(p)·주소·말만 보고 답한다. 학생 mount 와 선생님 껍데기 판(onf-book)이 같은 뜻으로 쓴다 → ONF.frame.bk */
+  var HIST_ID = /^[A-Za-z0-9]{1,40}$/;
+  function histSmall(st) {                              // JSON 으로 2KB 이하인 평범한 객체인가
+    if (!st || Object.prototype.toString.call(st) !== '[object Object]') return false;
+    try { return unescape(encodeURIComponent(JSON.stringify(st))).length <= 2048; } catch (e) { return false; }
+  }
+  function bookOwner(s) { return (s && (s.onfBook || s.b)) || 0; }           // 판 칸·판 안쪽 칸이면 그 판 번호
+  function bookAsk(src) { try { var q = new URL(src).searchParams, l = q.get('line') || ''; return { view: q.get('view') || '', line: /^\d{1,7}$/.test(l) ? Number(l) : 0 }; } catch (e) { return { view: '', line: 0 }; } }
+  function bookBook(src) {   // 🌤 어느 교재(회차 빼고) — fileId 또는 slug(드라마-시즌-회차-이름)의 회차 뺀 값 · 모르면 ''(같은 교재로 안 친다)
+    try { var q = new URL(src).searchParams, f = q.get('fileId'), g = (q.get('slug') || '').split('-'); return f ? 'f:' + f : g.length === 4 ? 's:' + g[0] + '-' + g[1] + '-' + g[3] : ''; } catch (e) { return ''; }
+  }
+  function bookMine(src) { return /[?&]mode=mine(&|$)/.test(src); }
+  function bookCan(p, a) { return !!(p && !p.gone && !p.sw && !(p.out && a.view === 'cards') && (a.view || a.line) && (!a.view || bookCanView(p, a.view)) && (!a.line || p.views.indexOf('line') >= 0)); }   // views 는 노크(bookHi)가 채운다 — 노크 전엔 [] · 🗂️ 카드 덱(view=cards)은 정적 판(p.out)에 절대 안 맡긴다(4-② 최종 검토 — 정적 /book/ 은 views 'line' 만 노크하지만 시간 맞물림에 기대지 않는다 · onfDeckView 가 정적 판에서 O.boot fail) · 📖 자격 내린 판(gone)·갈아 끼우는 중(sw — 아직 옛 교재)엔 「열어」를 안 보낸다
+  /* ⭐ 내 문장 드라마 칸(2026-11-16 Peter 「교재 → 메뉴 → 내 문장이 아직도 오래 걸린다 · 어떤 길로 들어가든 같은 지붕」) — 교재 ☰ 「내 문장」·홈 드라마 줄은 주소에 view=<드라마 S시즌> 이 붙는다.
+     그 글자는 「열자마자 띄울 창」이 아니라 「어느 칸」이다 — 종전엔 미리 띄운 내 문장 판이 그 글자를 노크에 안 실어 매번 새 판(구글 길)을 통째로 받았다.
+     내 문장 판이 노크에 'tab' 을 실으면(Ownify ONF_Share_WebApp_Html bookHi) review·cards 밖의 view 는 그 판이 받는다 → {onf:'bookView', tab: 칸}(view 칸과 안 섞는다 · 칸 이름이 review 여도 안 헷갈리게).
+     ⛔ 교재 판은 종전 그대로(노크한 글자와 같아야) · 내 문장 판에 cards 는 절대 안 맡긴다. */
+  function bookTabOf(p, v) { return !!(v && v !== 'review' && v !== 'cards' && bookMine(p.src) && p.views.indexOf('tab') >= 0); }
+  function bookCanView(p, v) { return (bookMine(p.src) && v !== 'review') ? bookTabOf(p, v) : p.views.indexOf(v) >= 0; }
+  function bookCfOk(c) {
+    return (c && typeof c === 'object' && typeof c.f === 'string' && /^[A-Za-z0-9_-]{10,200}$/.test(c.f) && typeof c.s === 'string' && c.s.length >= 1 && c.s.length <= 100
+      && typeof c.k === 'string' && c.k.length <= 700 && /^v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(c.k)) ? { f: c.f, s: c.s, k: c.k } : null;
+  }
+  /* q 가 p 를 (몇 단계 거쳐서든) 열어 준 판인가 — 판 안에서 q 를 여는 게 앞으로 간 건지 돌아간 건지(bookClose 위 앞 판 규칙). 9 = 고리가 생겨도 안 도는 안전 상한. */
+  function bookOpener(p, q) { for (var a = p.back, n = 0; a && n < 9; a = a.back, n++) if (a === q) return true; return false; }
+
   /* ═══ 🔐 구글 계정이 여러 개 로그인된 크롬 — 학생 exec 우회 (2026-10-16 Peter 「우회 주소도 시험해봐」 → 시험 성공) ═══
    *   한 브라우저에 구글 계정이 여럿이면 `/macros/s/<id>/exec` 가 `/macros/u/N/…` 로 튀어 구글 드라이브 오류 화면
    *   (「Sorry, unable to open the file at this time」)이 뜬다 — 우리 앱이 아니라 Apps Script 의 여러 계정 버그다
@@ -919,7 +973,7 @@
          보이기·숨기기·주소는 안 건드린다(다시 안 불러온다) · 위 홈 자물쇠를 지난 말만 — 판 액자 쪽 말은 여기까지 못 온다. */
       if (ev.data.onf === 'bookBox' && opts.bookSrc) { for (var bi = 0; bi < books.length; bi++) bookPlace(books[bi], ev.data.left, ev.data.m, ev.data.r); sync(); return; }
       /* 🌙 화면 색(Peter 2026-10-12 다크 모드) — 안쪽 홈이 알린다 · 틀·판 둘레·「불러오는 중」을 같은 색으로 · 다음에 열 때 머리 스크립트가 그리기 전에 쓴다. 아는 값만. */
-      if (ev.data.onf === 'theme') { if (ev.data.v === 'dark' || ev.data.v === 'light') { document.documentElement.setAttribute('data-theme', ev.data.v); var tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.setAttribute('content', ev.data.v === 'dark' ? '#1E1611' : '#fdfbf7'); try { localStorage.setItem('onfTheme', ev.data.v); } catch (eT) {} themeTell(); } return; }
+      if (ev.data.onf === 'theme') { themeSet(ev.data.v); return; }   // 한 벌 = 위 themeSet(선생님 껍데기 onfShellTheme 도)
       if (ev.data.onf === 'themeAsk') { themeAsk(ev); return; }   // 🌙 폰에선 교재가 홈 액자째 넘어가 이 자리에서 묻는다
       /* 📤 과제 끝맺음 맡기기(반박 검토 🟡3 2026-10-16) — credentialless 창(위 openExec 우회)의 과제 화면은 제 저장소가 페이지와 같이 사라져
          「못 한 끝맺음(이름·도장·「새 과제」)은 다음에 열 때」를 못 지킨다 → 그 창이 이 껍데기 저장소(onfHwFin)에 맡기고(hwFin · sid 로 넣고 뺀다) 열 때 묻는다(hwFinAsk).
@@ -992,11 +1046,6 @@
     function rsHoldEnd() { clearTimeout(rsHoldTm); clearTimeout(rsHoldCap); rsHoldTm = rsHoldCap = 0; try { global.onfHistL.hold(false); } catch (e) {} }
     function rsHoldOn() { try { if (!global.onfHistL || !global.onfHistL.hold) return; global.onfHistL.hold(true); } catch (e) { return; } clearTimeout(rsHoldCap); rsHoldCap = setTimeout(rsHoldEnd, 6000); }
     function rsHoldQuiet() { if (!rsHoldCap) return; clearTimeout(rsHoldTm); rsHoldTm = setTimeout(rsHoldEnd, 1500); }
-    var HIST_ID = /^[A-Za-z0-9]{1,40}$/;
-    function histSmall(st) {                              // JSON 으로 2KB 이하인 평범한 객체인가
-      if (!st || Object.prototype.toString.call(st) !== '[object Object]') return false;
-      try { return unescape(encodeURIComponent(JSON.stringify(st))).length <= 2048; } catch (e) { return false; }
-    }
     function histMsg(ev) {
       var d = ev.data, s, n, flat;
       if (d.op === 'hi') {                                // 안쪽이 떴다 — 창을 (갈아) 정하고 다리를 켜라고 답한다
@@ -1099,7 +1148,6 @@
     function histTop() { try { return history.state; } catch (e) { return null; } }
     var rsRun = [];   // 🔙 판 칸 줄 거울(아래 rsLow · ⚠️ 쌍둥이: teacher/index.html histPush) — rsRun[bd-1] = 그 깊이 칸의 판 번호 · 판 칸을 미는 세 자리(histBook·histGuard·bookHist)가 runAt 으로 적는다
     function runAt(st) { rsRun.length = Math.max(0, st.bd - 1); rsRun.push(bookOwner(st)); return st; }
-    function bookOwner(s) { return (s && (s.onfBook || s.b)) || 0; }           // 판 칸·판 안쪽 칸이면 그 판 번호
     function histRun() { var t = histTop(); return bookOwner(t) ? Math.max(0, Number(t.bd) || 0) : 0; }   // 맨 위에서 이어진 판 칸 수
     function histBook(p) {
       if (bookOwner(histTop()) === p.key) return;      // 맨 위가 이미 이 판 칸(뒤로로 돌아온 판 · 판 안 창 칸 위)
@@ -1183,18 +1231,7 @@
        📖 line 도 같은 길(검수 A3-5 2026-10-16) — 홈 「교재」 블럭 대사 줄·오늘의 표현·선생님 댓글·내 문장 「교재에서 보기」는 같은 교재 주소에 line=N 만 붙는다.
          종전엔 주소가 달라 새 판을 받았고, 판이 넷이 되어 가장 오래 숨긴 판 = **미리 띄운 그 교재**가 쫓겨났다(기다림 = 교재 통째).
          'line' 을 할 줄 안다고 노크한 판이면 그 판에 {onf:'bookView', line: N} — 교재가 &line= 으로 연 것과 같은 길(onfJumpOnce)로 굴린다. 줄은 숫자만(아니면 줄로 안 친다 = 종전 새 판). */
-    function bookAsk(src) { try { var q = new URL(src).searchParams, l = q.get('line') || ''; return { view: q.get('view') || '', line: /^\d{1,7}$/.test(l) ? Number(l) : 0 }; } catch (e) { return { view: '', line: 0 }; } }
-    function bookBook(src) {   // 🌤 어느 교재(회차 빼고) — fileId 또는 slug(드라마-시즌-회차-이름)의 회차 뺀 값 · 모르면 ''(같은 교재로 안 친다)
-      try { var q = new URL(src).searchParams, f = q.get('fileId'), g = (q.get('slug') || '').split('-'); return f ? 'f:' + f : g.length === 4 ? 's:' + g[0] + '-' + g[1] + '-' + g[3] : ''; } catch (e) { return ''; }
-    }
     function bookBase(src) { try { var u = new URL(src); u.searchParams.delete('view'); u.searchParams.delete('line'); return u.href; } catch (e) { return src; } }
-    function bookCan(p, a) { return !!(p && !p.gone && !p.sw && !(p.out && a.view === 'cards') && (a.view || a.line) && (!a.view || bookCanView(p, a.view)) && (!a.line || p.views.indexOf('line') >= 0)); }   // views 는 노크(bookHi)가 채운다 — 노크 전엔 [] · 🗂️ 카드 덱(view=cards)은 정적 판(p.out)에 절대 안 맡긴다(4-② 최종 검토 — 정적 /book/ 은 views 'line' 만 노크하지만 시간 맞물림에 기대지 않는다 · onfDeckView 가 정적 판에서 O.boot fail) · 📖 자격 내린 판(gone)·갈아 끼우는 중(sw — 아직 옛 교재)엔 「열어」를 안 보낸다
-    /* ⭐ 내 문장 드라마 칸(2026-11-16 Peter 「교재 → 메뉴 → 내 문장이 아직도 오래 걸린다 · 어떤 길로 들어가든 같은 지붕」) — 교재 ☰ 「내 문장」·홈 드라마 줄은 주소에 view=<드라마 S시즌> 이 붙는다.
-       그 글자는 「열자마자 띄울 창」이 아니라 「어느 칸」이다 — 종전엔 미리 띄운 내 문장 판이 그 글자를 노크에 안 실어 매번 새 판(구글 길)을 통째로 받았다.
-       내 문장 판이 노크에 'tab' 을 실으면(Ownify ONF_Share_WebApp_Html bookHi) review·cards 밖의 view 는 그 판이 받는다 → {onf:'bookView', tab: 칸}(view 칸과 안 섞는다 · 칸 이름이 review 여도 안 헷갈리게).
-       ⛔ 교재 판은 종전 그대로(노크한 글자와 같아야) · 내 문장 판에 cards 는 절대 안 맡긴다. */
-    function bookTabOf(p, v) { return !!(v && v !== 'review' && v !== 'cards' && bookMine(p.src) && p.views.indexOf('tab') >= 0); }
-    function bookCanView(p, v) { return (bookMine(p.src) && v !== 'review') ? bookTabOf(p, v) : p.views.indexOf(v) >= 0; }
     /* 아무것도 안 묻는 열기([이어서 하기])도 **줄 링크로 연 판**(view 없음)이면 그 판(반박 검토 🟡4) — 판은 이미 그 교재다 · 할 말이 없으니 보이기만.
        ⛔ view 로 연 판(덱·복습)은 안 맡긴다 — 열자마자 그 창을 띄운 판이다(위 「view 없는 보통 열기」 검사). */
     function bookLike(src, a, out) {
@@ -1416,13 +1453,6 @@
     /* 홈 탭도 같다(Peter 2026-10-24 「탭을 고르고 새로고침하면 무조건 홈」) — 홈이 탭을 바꿀 때 homeTab 으로 알리면 이 탭에 적고, 다시 읽히면 홈의 첫 노크(bookHello)에 돌려준다.
        ⛔ 돌려줄 값은 **읽힐 때 한 번** 잡아 둔다(TAB0) — 홈이 뜨자마자 처음 그린 탭(오늘)을 먼저 알리면 적힌 값이 그걸로 덮인다. */
     var TAB_KEY = 'onfHomeTab', TAB0 = (function () { try { return global.sessionStorage.getItem(TAB_KEY) || ''; } catch (e) { return ''; } })();
-    /* 📐 아이폰 홈 막대(밑 가로줄) 몫 px — 홈은 액자 안이라 env(safe-area-inset-bottom) 가 0 일 수 있다 → 맨 위 창(껍데기)에서 재서 caps 에 sab 로 싣는다(Ownify ONF_Dash_Engine --onf-sab · 아래 탭 막대 · 2026-11-20). 0 이면 칸 없음(종전 글자 그대로) */
-    function sabNow() {
-      var d = global.document, gcs = global.getComputedStyle; if (!d || !d.body || typeof gcs !== 'function') return 0;
-      var el = d.createElement('div'), v = 0; el.style.cssText = 'position:fixed;left:0;bottom:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-bottom:env(safe-area-inset-bottom,0px)';
-      try { d.body.appendChild(el); v = Math.round(parseFloat(gcs(el).paddingBottom) || 0); } catch (e) {} try { d.body.removeChild(el); } catch (e2) {}
-      return v > 0 && v <= 60 ? v : 0;
-    }
     function rsMark(p, href, out) { if (!p) return; p.href = href; p.hout = out ? 1 : 0; rsH[p.key] = { h: href, o: p.hout }; rsSave(p); }
     /* 🔙 판 사슬(2026-11-11 Peter 「뒤로는 켠 순서 역순으로 하나씩」 · ⚠️ 쌍둥이: teacher/index.html rsLow — 정본 주석은 그쪽) — 보이는 판 밑 판들(u · 아래 것부터 · 상한 BOOK_MAX-1)도 적는다.
        차례 = 기록 칸 그대로(rsRun) · 주소 = 그 판 번호로 연 링크(rsH) · b = 내 back 이 바로 밑 판. 맨 위가 이 판 줄이 아니면 앞서 적은 사슬(p.rsU) 그대로. */
@@ -1542,7 +1572,6 @@
       for (i = 0; i < books.length; i++) { p = books[i]; if (p.swap && p.win && p.home && !!p.out === !!o) { if (!p.parked) return p; b = p; } }
       return b;
     }
-    function bookMine(src) { return /[?&]mode=mine(&|$)/.test(src); }
     function bookBoardFor(src, out) { var b = bookMine(src) ? null : bookBoard(false); return b && outSame(b, src, out) ? b : null; }   // 🌤 길이 다른 판엔 안 끼운다(위 outSame) · 정적 판(p.out)엔 아예 안 끼운다(2026-10-24 최종 검토 — 그 판 다리는 첫 교재에 묶여 O.boot 가 바로 fail → 지금 길 새 판 ≈5초로 물러났다 · out:1 누름은 새 정적 판이 사본 겨루기로 더 빠르다)   // ⭐ 내 문장 주소는 교재 판에 안 끼운다(설계 §5.4 — 내 문장 판은 따로)
     function bookFetch(b, src) { try { b.win.postMessage({ onf: 'bookFetch', src: src }, b.origin); } catch (e) {} }
     /* 노크 전 판 후보 = 홈에서 연·미리 띄운 판(home) · 아직 노크 전(!win) · 내 문장 아님 · 만든 지 1분 안. 있으면 미리(교재) 주소는 줄에 선다 — 학생 홈은 2초 뒤 넷을 한꺼번에 보낸다(첫 교재 판은 그때 노크 전).
@@ -1559,10 +1588,6 @@
       q = q || whoAsk(src);
       if (!q || !opts.tok) return null;
       return askWho(opts.tok, q).then(function (a) { return a && a.cf ? bookCfOk(a.cf) : null; });
-    }
-    function bookCfOk(c) {
-      return (c && typeof c === 'object' && typeof c.f === 'string' && /^[A-Za-z0-9_-]{10,200}$/.test(c.f) && typeof c.s === 'string' && c.s.length >= 1 && c.s.length <= 100
-        && typeof c.k === 'string' && c.k.length <= 700 && /^v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(c.k)) ? { f: c.f, s: c.s, k: c.k } : null;
     }
     function bookSwapTo(p, src, left, m, r, cf) {
       var id = ++bookSwapN, sw, i, msg = { onf: 'bookSwap', id: id, src: src, cur: p.real }, c = bookCfOk(cf);
@@ -1602,16 +1627,6 @@
       if (typeof sw.vis === 'number') pm.vis = sw.vis;   // 📖 ☁️ 사본으로 보인 ms
       if (bookHome && bookHomeOrigin) { try { bookHome.postMessage(pm, bookHomeOrigin); } catch (e2) {} }
     }
-    /* 🌙 교재(다크 모드 2단계 · 2026-10-13)가 「무슨 색?」(themeAsk) → 지금 틀 색을 답하고, 홈이 색을 바꾸면 물었던 창에도 알린다.
-       교재는 따르기만 한다(색을 알리지 않는다) — 선생님 홈처럼 액자 저장소가 다른 곳에서 연 교재도 홈과 같은 색이 된다.
-       받는 곳 = 물은 그 창·그 출처(위 자물쇠를 지난 googleusercontent · '*' 금지) · 최근 넷만 기억. */
-    var themeAskers = [];
-    function themeNow() { return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'; }
-    function themeAsk(ev) {
-      try { ev.source.postMessage({ onf: 'theme', v: themeNow() }, ev.origin); } catch (e) {}
-      themeAskers = themeAskers.filter(function (a) { return a.w !== ev.source; }).concat([{ w: ev.source, o: ev.origin }]).slice(-4);
-    }
-    function themeTell() { themeAskers.forEach(function (a) { try { a.w.postMessage({ onf: 'theme', v: themeNow() }, a.o); } catch (e) {} }); }
     /* 닫으면(숨기면) 판을 연 홈에 「닫혔다」를 알린다(2026-10-12) — 홈이 교재 카드 「% 채움」을 다시 읽는다(교재에서 쓴 만큼).
        ⚠️ 받는 곳 = openBook 을 보낸 그 창 · 그 출처(위 자물쇠를 지난 googleusercontent) — '*' 금지. 옛 홈은 이 말을 모르니 그냥 버린다. */
     function bookHide() {
@@ -1623,8 +1638,6 @@
       sync();
       return true;
     }
-    /* q 가 p 를 (몇 단계 거쳐서든) 열어 준 판인가 — 판 안에서 q 를 여는 게 앞으로 간 건지 돌아간 건지(bookClose 위 앞 판 규칙). 9 = 고리가 생겨도 안 도는 안전 상한. */
-    function bookOpener(p, q) { for (var a = p.back, n = 0; a && n < 9; a = a.back, n++) if (a === q) return true; return false; }
     /* ✕·Esc·홈 링크·홈 탭 바꿈 — 숨기고, 📱 맨 위에 판 칸 줄이 있으면 걷는다(뒤로로 닫은 것과 같은 기록 · 뒤따르는 popstate 는 숨길 판이 없어 알림만). PC 는 판 칸이 없다(폰에서 넓힌 창만).
        🅱 앞 판 규칙(2026-10-16 Peter 「B로 가자」 · 설계 4.4) — 판 안에서 연 판(교재 → ⭐ 내 문장)의 ✕·Esc 는 한 단계: 나를 열어 준 판(back)이 아직 살아 있으면 그 판을 보인다
        (숨긴 판 보이기 = CSS 한 번 · 0초 · 액자·src 그대로). 이미 지워졌으면(30분 안 씀 · 판 셋 넘침) 새로 안 받고 홈으로 — 기억된 판이라고 지우기(bookRoom·BOOK_IDLE_MS)에서 빼 주지 않는다(홈이 미리 띄운 판을 밀어내면 안 된다). 폰은 종전(판 칸 기록을 걷고 홈).
@@ -2079,7 +2092,7 @@
     function mhMsg(ev) {
       var d = ev && ev.data, b = MH.hx, w = b && b.el.contentWindow;
       if (d && d.onf === 'themeAsk' && isAppOrigin(ev.origin) && [MH.hx, MH.bk].some(function (x) { return x && mhIn(ev.source, x.el); })) {   // 🌙 겹 액자 판도 이 창 색(확장 창 색 = 내 화면 따라 · 처음 판과 같다)
-        try { ev.source.postMessage({ onf: 'theme', v: doc.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light' }, ev.origin); } catch (e) {}
+        try { ev.source.postMessage({ onf: 'theme', v: themeNow() }, ev.origin); } catch (e) {}
         return;
       }
       if (!d || typeof d !== 'object' || !w || ev.source !== w || !isAppOrigin(ev.origin) || b.dead) return;
@@ -2203,6 +2216,9 @@
     still: still,   // 🧱 껍데기는 안 움직인다(2026-12-05 · 학생 mount · 선생님 껍데기 mount)
     verWatch: verWatch,   // 🔄 새 코드 알아채기(2026-11-14 · 선생님 껍데기 mount 도 같은 함수)
     printTitle: printTitle,   // 📄 선생님 껍데기(teacher/index.html) 판도 같은 함수
+    theme: { now: themeNow, ask: themeAsk, tell: themeTell, set: themeSet },   // 🌙 화면 색 한 벌(2026-12-06 · 선생님 onfShellTheme·themeAsk 도)
+    sab: sabNow,   // 📐 아이폰 홈 막대 몫(2026-12-06 · 선생님 caps 도)
+    bk: { owner: bookOwner, ask: bookAsk, book: bookBook, mine: bookMine, can: bookCan, tabOf: bookTabOf, canView: bookCanView, cfOk: bookCfOk, opener: bookOpener, histSmall: histSmall, HIST_ID: HIST_ID },   // 📖 판 판정 손(상태 없음 · 2026-12-06 · 선생님 판도)
     /* 검사용으로만 낸다 — 순수 판정 함수라 창 없이 잴 수 있다. 화면 코드에서 부르지 마라. */
     _fromOurFrame: _fromOurFrame,
     isAppOrigin: isAppOrigin };   // 🌤 onf-load.js 도 같은 자물쇠

@@ -14,9 +14,16 @@ for (const f of ['index.html', 'teacher/index.html']) {
     assert.strictEqual(meta.c, want, f + ' ⛔ 저장 색 ' + saved + ' → 막대 ' + meta.c + '(화면 ' + attrs['data-theme'] + ')');
   }
 }
-// 앱 안에서 테마를 바꾸면 막대도 따라간다 — 학생 껍데기(onf-frame.js 테마 받는 손) · 선생님 껍데기(onfShellTheme)
+// 앱 안에서 테마를 바꾸면 막대도 따라간다 — 한 벌 = onf-frame.js theme.set(2026-12-06 한 지붕 2차) · 학생 테마 받는 손·선생님 onfShellTheme 둘 다 그 손
 const frame = /if \(ev\.data\.onf === 'theme'\) \{[^\n]*/.exec(RD('assets/onf-frame.js'));
-assert.ok(frame && /meta\[name=theme-color\][^\n]*'#1E1611' : '#fdfbf7'/.test(frame[0]), '⛔ onf-frame.js 테마 받는 손이 상태 막대 색을 안 바꾼다');
-const shell = /function onfShellTheme\(v\) \{[\s\S]*?\n\}/.exec(RD('teacher/index.html'));
-assert.ok(shell && /meta\[name=theme-color\][^\n]*'#1E1611' : '#fdfbf7'/.test(shell[0]), '⛔ 선생님 onfShellTheme 이 상태 막대 색을 안 바꾼다');
+assert.ok(frame && /themeSet\(ev\.data\.v\)/.test(frame[0]), '⛔ onf-frame.js 테마 받는 손이 한 벌(themeSet)을 안 부른다');
+const shell = /function onfShellTheme\(v\) \{[^\n]*\}/.exec(RD('teacher/index.html'));
+assert.ok(shell && /ONF\.frame\.theme\.set\(v\)/.test(shell[0]), '⛔ 선생님 onfShellTheme 이 한 벌(ONF.frame.theme.set)을 안 부른다');
+for (const [v, want] of [['light', '#fdfbf7'], ['dark', '#1E1611']]) {
+  const meta = { c: '', setAttribute(k, x) { if (k === 'content') this.c = x; } }, attrs = {}, ls = {};
+  const g = { document: { documentElement: { setAttribute: (k, x) => { attrs[k] = x; }, getAttribute: (k) => attrs[k] }, querySelector: (q) => q === 'meta[name=theme-color]' ? meta : null },
+    localStorage: { setItem: (k, x) => { ls[k] = x; } } };
+  require('./frame-share')(g).theme.set(v);
+  assert.ok(meta.c === want && attrs['data-theme'] === v && ls.onfTheme === v, '⛔ theme.set(' + v + ') → 막대 ' + meta.c + ' · 화면 ' + attrs['data-theme'] + ' · 기억 ' + ls.onfTheme);
+}
 console.log('✅ theme-color 기본 다크 한 줄 · 저장 색·앱 안 바꿈 따라감');
