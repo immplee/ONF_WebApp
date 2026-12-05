@@ -354,6 +354,19 @@
           cur = want; root.style.height = want ? want + 'px' : ''; root.classList.toggle('onf-vcut', !!want);
         } catch (e) {}
       };
+      /* 🔭 바탕 드러남 재기(2026-12-05 Peter 「홈을 아래로 굴리니 갈색 바탕이 아래에서 올라와 홈이 잘린다」 · 아이패드 크롬) —
+           보이는 창 바닥(vv.offsetTop+높이)이 html 바닥보다 2px 넘게 아래면 = 껍데기 바탕이 보인다. 그때 잰 값 한 줄(30초에 하나 · 판당 6줄).
+           s 문서 굴림 · o 보이는 창 내려감 · I innerHeight · V vv 높이 · L 배치 창 · h 못 박은 키 · r html 바닥 · a 액자 바닥 */
+      var gapN = 0, gapAt = 0, gap = function () {
+        try {
+          var V = vv ? vv.height : global.innerHeight, o = vv ? vv.offsetTop : 0, r = root.getBoundingClientRect().bottom, now = Date.now();
+          if (o + V - r <= 2 || gapN >= 6 || now - gapAt < 30000) return;
+          gapN++; gapAt = now;
+          var app = doc.getElementById('app'), a = app ? Math.round(app.getBoundingClientRect().bottom) : -1;
+          whoBeacon({ k: 'err', c: ('vgap s' + Math.round(global.scrollY || 0) + ' o' + Math.round(o) + ' I' + global.innerHeight + ' V' + Math.round(V) + ' L' + root.clientHeight + ' h' + cur + ' r' + Math.round(r) + ' a' + a).slice(0, 80) });
+        } catch (e) {}
+      };
+      global.addEventListener('scroll', gap, { passive: true }); if (vv) { vv.addEventListener('scroll', gap); vv.addEventListener('resize', gap); }
       fit(); global.addEventListener('resize', fit); global.addEventListener('load', fit); global.addEventListener('pageshow', fit); global.addEventListener('orientationchange', fit);
       if (vv) vv.addEventListener('resize', fit);
       doc.addEventListener('visibilitychange', fit);
