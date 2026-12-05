@@ -157,7 +157,7 @@ t('홈의 bookDismiss(탭 바꿈) · Esc 로 닫는다', () => {
 
 t('🔭 교재 열기 시간(2026-11-05 2차 검수 8번) — 홈에서 누른 열기 하나 = /clog 한 줄 perf tbook <길> n<몇 번째> · 새 구글 판은 노크 때 · 숨긴 판 다시 = ready 0 · 판 안 열기·남의 노크는 안 센다 · 값 없음', () => {
   const bs = [];
-  const s = run({ pre: (g) => { g.ONF.frame = { WORKER: 'https://w.test' }; g.navigator = { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', maxTouchPoints: 0, sendBeacon: (u, b) => { bs.push([u, JSON.parse(b)[0]]); return true; } }; } });
+  const s = run({ pre: (g) => { g.ONF.frame = { WORKER: 'https://w.test', dev: () => 'mac', beacon: (r) => { bs.push(['https://w.test/clog', Object.assign({}, r, { d: 'mac' })]); } }; } });
   s.send({ onf: 'openBook', href: TURL, left: 184 }, s.home);
   const p = s.panel(), bw = win('book-exec', s.top), bi = win('book-user', win('book-sbx', bw));
   p.kids[0].contentWindow = bw;

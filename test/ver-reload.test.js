@@ -169,18 +169,19 @@ t('선생님 mount — 숨긴 판만 bookRetire · 미리 띄운(숨긴) 과제 
   assert.strictEqual(g.got.b(), false, '⛔ 안 읽었으면 false 를 돌려야 한다(헛 reopen:ver 기록)'); assert.deepStrictEqual(g.log, [], '⛔ 정적 선생님 홈이 아닌데(구글 길 · 다시 읽으면 로그인에서 멈출 수 있다) 다시 읽었다');
 });
 
-console.log('[🔭 기록 없이 다시 읽힘 — 선생님 껍데기 rlLost]');
-/** RL_KEY·rlMark·rlLost 줄만 꺼내 가짜 저장소·navigation 꼴로 돌린다 — 무엇을 reopenLog 하나 */
+console.log('[🔭 기록 없이 다시 읽힘 — 두 껍데기 한 벌 onf-frame.js rlLost · 2026-12-05]');
+/** onf-frame.js 의 RL_KEY·rlMark·reopen·rlLost 줄만 꺼내 가짜 저장소·navigation 꼴로 돌린다 — 무엇을 clog 하나 */
+const FRAME = fs.readFileSync(path.join(__dirname, '..', 'assets', 'onf-frame.js'), 'utf8');
 function lost(o) {
-  const a = TSRC.indexOf("var RL_KEY = 'onfRlAt';"), b = TSRC.indexOf('})();', TSRC.indexOf('(function rlLost() {')) + 5;
+  const a = FRAME.indexOf("  var RL_KEY = 'onfRlAt';"), b = FRAME.indexOf('\n  }\n', FRAME.indexOf('  function rlLost(rsKey) {')) + 5;
   assert.ok(a > 0 && b > a, '⛔ rlLost 줄을 못 찾았다');
   const ss = Object.assign({}, o.ss), logs = [];
-  const g = { RS_KEY: 'onfThOpenBook', Date: { now: () => 1e12 }, Number, String,
+  const g = { Date: { now: () => 1e12 }, Number, String,
     sessionStorage: { getItem: (k) => (k in ss ? ss[k] : null), setItem: (k, v) => { ss[k] = String(v); }, removeItem: (k) => { delete ss[k]; } },
     performance: { getEntriesByType: () => [{ type: o.nav }] }, navigator: { standalone: !!o.app }, matchMedia: () => ({ matches: false }) };
-  g.window = g; g.reopenLog = (w) => { logs.push(w); g.rlMark(); };
-  vm.createContext(g); vm.runInContext(TSRC.slice(a, b), g);
-  return { logs, ss };
+  g.global = g; g.whoBeacon = (row, now) => logs.push(row.c.replace(/^reopen:/, '') + (now ? '' : '(기다림)'));
+  vm.createContext(g); vm.runInContext(FRAME.slice(a, b), g); g.rlLost(o.key || 'onfThOpenBook');
+  return { logs, ss, g };
 }
 t('판을 연 채(RS 남음) 표시 없이 다시 떴다 = reopen:lost-<꼴>-<앱|탭> 한 줄 · 우리가 15초 안에 부른 다시 읽기·판 없는 홈은 안 센다 · 표시는 남기지 않는다', () => {
   let r = lost({ ss: { onfThOpenBook: '{}' }, nav: 'reload', app: true });
@@ -190,6 +191,29 @@ t('판을 연 채(RS 남음) 표시 없이 다시 떴다 = reopen:lost-<꼴>-<�
   assert.deepStrictEqual(lost({ ss: { onfThOpenBook: '{}', onfRlAt: String(1e12 - 3000) }, nav: 'reload' }).logs, [], '⛔ 우리가 부른 다시 읽기를 셌다');
   assert.deepStrictEqual(lost({ ss: { onfThOpenBook: '{}', onfRlAt: String(1e12 - 60000) }, nav: 'reload' }).logs, ['lost-r-t'], '⛔ 낡은 표시가 다시 읽힘을 가렸다');
   assert.deepStrictEqual(lost({ ss: {}, nav: 'reload' }).logs, [], '⛔ 판 없는 홈 다시 읽기를 셌다');
+  assert.deepStrictEqual(lost({ key: 'onfOpenBook', ss: { onfOpenBook: '{}' }, nav: 'reload' }).logs, ['lost-r-t'], '⛔ 학생 판 기억 열쇠로는 안 센다');
+  //   reopen = 표시 + 한 줄(지문 안 기다림 — 곧 다시 읽힌다) · 꼴이 이상한 까닭은 표시만
+  r = lost({ ss: {}, nav: 'reload' }); r.logs.length = 0; r.g.reopen('pull'); r.g.reopen('<x>');
+  assert.deepStrictEqual(r.logs, ['pull'], '⛔ reopen 줄이 틀렸다(또는 지문을 기다린다)'); assert.ok('onfRlAt' in r.ss, '⛔ reopen 이 표시를 안 남겼다');
+});
+t('whoBeacon now — 누구 지문을 기다리는 중이어도 곧 다시 읽힐 줄(reopen·lost)은 바로 간다 · 보통 줄은 지문을 기다려 붙인다', async () => {
+  const a = FRAME.indexOf('  function whoBeacon(row, now) {'), b = FRAME.indexOf('\n  }\n', a) + 5;
+  assert.ok(a > 0, '⛔ whoBeacon 을 못 찾았다');
+  let done; const sent = [], g = { JSON, who: { b: '', r: '', p: new Promise((ok) => { done = ok; }) }, devOf: () => 'ipad', wBase: () => 'https://w' };
+  g.global = { navigator: { sendBeacon: (u, x) => { sent.push(JSON.parse(x)[0]); return true; } } };
+  vm.createContext(g); vm.runInContext(FRAME.slice(a, b), g);
+  g.whoBeacon({ c: 'reopen:pull' }, true); g.whoBeacon({ c: 'perf' });
+  assert.deepStrictEqual(sent.map((r) => r.c), ['reopen:pull'], '⛔ 곧 다시 읽힐 줄이 지문을 기다린다(다시 읽히면 잃는다) — 또는 보통 줄이 안 기다렸다');
+  g.who.b = 'abc'; g.who.r = 'S'; done(); await new Promise((ok) => setImmediate(ok));
+  assert.deepStrictEqual(sent.map((r) => r.c + ':' + (r.b || '')), ['reopen:pull:', 'perf:abc']);
+});
+t('두 껍데기 배선 — 선생님 reopenLog·rlMark·rlLost = 공용 한 벌 · 학생 판 기억 열쇠 바로 뒤 rlLost · 학생 스스로 다시 읽는 자리마다 표시 · verWatch 는 읽기 전 표시', () => {
+  assert.ok(/function reopenLog\(why\) \{ try \{ ONF\.frame\.reopen\(why\); \} catch \(e\) \{\} \}/.test(TSRC) && /try \{ ONF\.frame\.rlLost\(RS_KEY\); \} catch/.test(TSRC) && !/sessionStorage\.setItem\(RL_KEY/.test(TSRC), '⛔ 선생님 껍데기가 따로 센다');
+  assert.ok(/    var RS_KEY = 'onfOpenBook'[^\n]*\n    rlLost\(RS_KEY\);/.test(FRAME), '⛔ 학생 껍데기가 뜰 때 rlLost 를 안 부른다');
+  assert.strictEqual((FRAME.match(/rsSaveNow\(\); reopen\('pull(?:book)?'\); global\.location\.reload\(\)/g) || []).length, 2, '⛔ 학생 당겨서 새로고침이 표시 없이 다시 읽는다');
+  assert.ok(!/=== 'reload'\) \{ rsSaveNow\(\); global\.location\.reload\(\)/.test(FRAME), '⛔ 표시 없는 당겨서 새로고침이 남았다');
+  assert.ok(/if \(!ok\) return; rlMark\(\); if \(onBack\(\) === false\)/.test(FRAME), '⛔ verWatch 가 다시 읽기 전에 표시를 안 한다');
+  assert.ok(/move = function \(\) \{ rlMark\(\); try \{ global\.location\.replace\(to\)/.test(FRAME), '⛔ 확장 창 갈아타기가 표시 없이 옮긴다');
 });
 
 (async () => {

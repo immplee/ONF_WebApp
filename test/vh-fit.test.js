@@ -77,7 +77,7 @@ t('아이패드가 아니면(아이폰 크롬 — 안 잰 기기) 같은 값이�
 t('두 껍데기 CSS — 표식이 달린 동안 body 가 고정 요소(교재 판·과제 판)의 바탕 · 쌍둥이 같은 규칙', () => {
   const css = fs.readFileSync(path.join(ROOT, 'assets', 'onf-ui.css'), 'utf8'), th = fs.readFileSync(path.join(ROOT, 'teacher', 'index.html'), 'utf8');
   assert.match(css, /html\.onf-vcut body \{ contain: layout; \}/, '⛔ 학생 껍데기 CSS 에 규칙이 없다');
-  assert.match(th, /html\.onf-vcut body \{ contain:layout; \}/, '⛔ 선생님 껍데기 CSS 에 규칙이 없다');
+  assert.ok(/<link rel="stylesheet" href="\.\.\/assets\/onf-ui\.css/.test(th) && !/onf-vcut body/.test(th), '⛔ 선생님 껍데기가 공용 CSS 를 안 싣거나 같은 규칙을 따로 둔다(한 벌 = onf-ui.css)');
 });
 t('🔭 바탕 드러남(2026-12-05) — 보이는 창 바닥이 html 바닥보다 아래면 vgap 한 줄 · 붙어 있으면 없음 · 30초 안엔 한 줄', () => {
   const s = setup({ L: 1024, I: 892, V: 892 });   // 못 박힘(892) · html 바닥 892
