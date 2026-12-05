@@ -74,11 +74,6 @@ var tPre = (function () {
 <link rel="stylesheet" href="../assets/onf-ui.css">
 <style>
   html, body { margin:0; height:100%; background:var(--onf-bg); }
-  /* 🧱 껍데기 문서는 절대 안 움직인다(2026-12-05 Peter 「홈을 아래로 굴리니 갈색 바탕이 아래에서 올라와 홈이 잘린다」 · 아이패드 크롬 녹화 16:21) —
-       홈(액자 속)이 끝까지 굴러간 뒤 더 밀면 굴림이 껍데기로 넘어가고, iOS 가 껍데기 문서째 고무줄처럼 튕겨 액자가 통째로 261px 올라갔다
-       (사이드 메뉴 바닥 1000→740 · 잘린 선 763 = 1024−261) → 액자 아래 껍데기 바탕(갈색)이 보였다. 껍데기엔 굴릴 것이 없으니 튕김을 끈다.
-       ⚠️ 그 대가: 크롬 「당겨서 새로고침」도 껍데기에선 안 된다(주소창 ↻ 는 그대로) · 쌍둥이 = assets/onf-ui.css html:has(> body.onf-full) */
-  html { overscroll-behavior:none; }
   html.onf-vcut body { contain:layout; }   /* 📐 보이는 키 맞춤(onf-frame.js vhFit · 2026-11-16) — 쌍둥이 = assets/onf-ui.css · 고정 요소(과제 판·교재 판)가 보이는 키에 붙게 */
   /* ⛔ z-index 를 학생 액자와 **같은 겹침**으로 둔다(assets/onf-ui.css 의 .onf-full iframe).
      회전자(.onf-wait)는 z-index:0 이라 액자 뒤에 있고, 액자가 한 픽셀이라도 그리는 순간
@@ -365,6 +360,7 @@ function mount() {
      교재·과제 판이 떠 있거나 홈 아닌 창(주소로 연 과제 판·확장 창 등)이면 안 읽는다(false — 다음에 홈에서 돌아올 때 다시 본다). 판 안 상태(확장 연결·카드·피드백·준비…)를
      판마다 「바쁨」으로 하나씩 등록하던 길(onfBusyChecks)은 빠뜨린 상태마다 또 튕겼다 → 판이 보이면 통째로 안 읽는다. 새 판 코드는 숨긴 판 내리기(onNew)·다음 열기로 들어간다. */
   if (window.ONF && ONF.frame && ONF.frame.verWatch) ONF.frame.verWatch('/teacher/', function () { books.slice().forEach(function (p) { if (p.parked) bookRetire(p); }); if (hwBox && hwWarmOn) hwClose(); }, function () { if (!tOutLive() || !rsWinMine() || bookShown() || (hwBox && !hwWarmOn)) return false; rlMark(); location.reload(); });   // ⛔ 정적 선생님 홈(입장권 tch. 저장)이 떠 있을 때만 — 구글 길(물러난 날)은 다시 읽으면 구글 로그인에서 멈출 수 있다(2026-11-14 검토)
+  if (window.ONF && ONF.frame && ONF.frame.still) ONF.frame.still();   // 🧱 껍데기는 안 움직인다(지붕 = assets/onf-frame.js still · 쌍둥이 = 학생 mount · 2026-12-05)
   document.getElementById('lock').hidden = true;
   /* ⛔ 잠금화면을 치우는 **그 순간**부터 표시가 있어야 한다. 종전엔 여기부터 화면에 아무것도
      없었고(#why 는 #lock 안이라 같이 숨는다), 「3초」와 「영영」이 같은 흰 종이였다. */
