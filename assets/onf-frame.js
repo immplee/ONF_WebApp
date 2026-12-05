@@ -234,7 +234,7 @@
       box.className = 'onf-stuck';
       h.textContent = '화면이 안 열렸어요'; p.textContent = CL_SAY;
       b.type = 'button'; b.textContent = close ? '닫기' : '다시 열기';
-      b.onclick = close || function () { location.reload(); };
+      b.onclick = close || function () { try { global.sessionStorage.setItem('onfRlAt', String(Date.now())); } catch (eR) {} location.reload(); };   // 🔭 사람이 누른 「다시 열기」 — 선생님 껍데기 rlLost(RL_KEY)가 브라우저 몫으로 안 세게
       box.appendChild(h); box.appendChild(p); box.appendChild(b);
       wait.textContent = '';                                         // 「불러오는 중」 고리·글을 걷는다(못 연 것을 여는 중처럼 보이지 않게)
       wait.appendChild(box);

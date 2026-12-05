@@ -1394,7 +1394,7 @@ window.addEventListener('message', function (ev) {
   if (d.onf !== 'hwbook' && d.onf !== 'hwbookBack' && d.onf !== 'hwbookWarm') return;
   if (!appWin || ev.source !== appWin || ev.origin !== appOrigin) return;   // 홈(우리가 정한 안쪽 창)에서 온 말만
   if (d.onf === 'hwbookWarm') { if ((!(tchOnly && !pending) || hwOutQ()) && /^[A-Za-z0-9_-]{1,40}$/.test(String(d.t || ''))) hwWarm(String(d.t)); return; }   // 📱 구글 창구 전(tchOnly)엔 구글 판을 미리 안 띄운다(쿠키 없는 exec 액자) — 정적 판이면 띄운다(입장권 · Peter 2026-10-31 「Luna 이어 쓰기 로딩 오래」)
-  if (d.onf === 'hwbookBack') { location.href = location.pathname; return; }   // 주소로 연 과제 판(mode=hwbook) 의 ‹ = 홈으로
+  if (d.onf === 'hwbookBack') { rlMark(); location.href = location.pathname; return; }   // 🔭 우리가 옮긴다 — 홈에 남은 판 기억(RS)을 rlLost 가 「기록 없이 다시 읽힘」으로 안 세게   // 주소로 연 과제 판(mode=hwbook) 의 ‹ = 홈으로
   var t = String(d.t || ''), l = String(d.l || '');
   if (!/^[A-Za-z0-9_-]{1,40}$/.test(t)) return;
   if (!/^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i.test(l)) l = '';
