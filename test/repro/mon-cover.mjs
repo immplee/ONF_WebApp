@@ -18,7 +18,7 @@ const SHELL = (app) => `<!doctype html><meta charset="utf-8"><body style="margin
 const APP = (kind) => `<!doctype html><meta charset="utf-8"><body style="margin:0;background:#3a5;color:#fff;font:20px sans-serif"><div id="t">${kind}</div><script>
 var K = ${JSON.stringify(kind)}; window.__got = []; function say(m) { try { parent.postMessage(m, 'https://class.ownify.co.kr'); } catch (e) {} }
 addEventListener('message', function (e) { window.__got.push(e.data); if (e.data && e.data.onf === 'auth') { document.getElementById('t').textContent = K + ' ' + location.search + ' tk=' + e.data.token; setTimeout(function () { say({ onf: 'outDrawn' }); }, 600); } if (e.data && e.data.onf === 'outBoot') { document.getElementById('t').textContent = K + ' ' + e.data.src; setTimeout(function () { say({ onf: 'bookHi', views: 'line,fb' }); }, 600); } });
-if (K === 'gas') { var f = document.createElement('iframe'); f.src = 'https://n-abc-0lu-script.googleusercontent.com/inner'; document.body.appendChild(f); }   // 구글 판 = 래퍼 안 샌드박스(googleusercontent)가 말한다
+if (K === 'gas') { var f = document.createElement('iframe'); f.src = 'https://n-abc-0lu-script.googleusercontent.com/inner' + location.search; document.body.appendChild(f); }   // 구글 판 = 래퍼 안 샌드박스(googleusercontent)가 말한다
 if (K !== 'gas' && K !== 'old') say({ onf: 'outHello' });
 if (K === 'hwext') setTimeout(function () { if (/0124/.test(location.search)) say({ onf: 'outFail', why: 'bridge' }); else say({ onf: 'auth-please' }); }, 50);
 </script>`;
@@ -34,6 +34,8 @@ await ctx.route('https://class.ownify.co.kr/**', (r) => {
 await ctx.route('https://script.google.com/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: APP(/\/old$/.test(r.request().url()) ? 'old' : 'gas') }));
 await ctx.route('https://app.ownify.co.kr/**', (r) => { const u = new URL(r.request().url()), k = u.pathname.split('/')[1]; if (k === 'v.json') return r.fulfill({ status: 404 }); return r.fulfill({ status: 200, contentType: 'text/html', body: APP(k) }); });
 await ctx.route('https://n-abc-0lu-script.googleusercontent.com/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><script>setTimeout(function () { window.top.postMessage({ onf: "bookHi", views: "line,fb" }, "https://class.ownify.co.kr"); }, 900);</script>' }));
+await ctx.route('https://slow.test/**', (r) => setTimeout(() => r.fulfill({ status: 200, contentType: 'image/gif', body: Buffer.from('R0lGODlhAQABAAAAACw=', 'base64') }), 1500));
+await ctx.route(/googleusercontent\.com\/inner.*SLOW/, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><script>window.top.postMessage({ onf: "bookHi" }, "https://class.ownify.co.kr")</script><img src="https://slow.test/x.gif">' }));   // 읽는 도중 bookHi · 다 읽힘은 1.5초 뒤(구글 교재 판 꼴)
 const TK = 'tch.' + 'a'.repeat(20) + '.' + 'b'.repeat(30);
 try {
   const tch = await ctx.newPage(); await tch.goto('https://class.ownify.co.kr/tch');
@@ -82,6 +84,10 @@ try {
   await ctx.route('https://app.ownify.co.kr/mine/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><script>parent.postMessage({onf:"outHello"},"https://class.ownify.co.kr")</script>' }));
   await send({ k: 'go', url: MINE4 }); await x.waitForTimeout(400); const c8 = await cov(); await x.waitForTimeout(15200); const c9 = await cov();
   say('⑦ 그렸다는 말이 없어도 15초면 걷힘', { c8: !!c8, c9 }, !!c8 && c9 === null);
+  /* ⑧ 읽는 도중 bookHi(구글 교재 판) = 다 읽힐 때까지 덮개 그대로 */
+  const BKS = BK.replace('STU2', 'STU5').replace('sheetName=E1', 'sheetName=SLOW');
+  await send({ k: 'go', url: BKS }); await x.waitForTimeout(900); const d1 = await cov(); await x.waitForTimeout(1400); const d2 = await cov();
+  say('⑧ 읽는 도중 bookHi = 다 읽힐 때(1.5초)까지 덮개 → 그 뒤 걷힘', { d1: !!d1, d2 }, !!d1 && d2 === null);
 } catch (e) { bad++; console.log('  ❌ 던짐', e); }
 await b.close();
 console.log(bad ? `❌ ${bad}개 실패` : '✅ 전부 통과');
