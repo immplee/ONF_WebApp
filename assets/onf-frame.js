@@ -398,6 +398,18 @@
         } catch (e) {}
       };
       var on = function () { if (t) global.clearTimeout(t); t = global.setTimeout(back, 150); };
+      /* 🔁 다른 탭·앱에서 돌아오면 튕김 끔을 다시 건다(2026-12-05 Peter 「다른 데 들어갔다가 홈에 오면 잠깐 아래로 무한히 스크롤」 · 녹화 16:44 ·
+           clog vsnap s658 = 892 문서가 658px 끌림 = 튕김). 크롬 iOS 는 탭이 다시 보일 때 화면 굴림 설정(튕김)을 제 것으로 되돌리는데 웹킷은 CSS 값이
+           안 바뀌었으니 「튕김 끔」을 다시 안 보낸다 → 표식을 뗐다(한 장 그림) 다시 달아 웹킷이 새로 보내게 한다. 그 사이 두 장은 종전 그대로(튕김 켬). */
+      var raf = function (f) { if (global.requestAnimationFrame) global.requestAnimationFrame(f); else global.setTimeout(f, 16); };
+      var again = function () {
+        try {
+          if (doc.hidden) return;
+          root.classList.remove('onf-still'); void root.offsetHeight;
+          raf(function () { raf(function () { root.classList.add('onf-still'); }); });
+        } catch (e) {}
+      };
+      doc.addEventListener('visibilitychange', again); global.addEventListener('pageshow', again); global.addEventListener('focus', again);
       global.addEventListener('scroll', on, { passive: true });
       if (vv) { vv.addEventListener('scroll', on); vv.addEventListener('resize', on); }   // resize = 키보드를 접은 뒤 남은 굴림도
     } catch (e) {}

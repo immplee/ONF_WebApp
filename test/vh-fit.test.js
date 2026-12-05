@@ -16,8 +16,9 @@ const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebK
 function setup(o) {
   o = Object.assign({ ua: IPAD, L: 1024, I: 1024, V: 1024, scale: 1 }, o || {});
   const WL = {}, VL = {}, cls = new Set(), timers = [], snaps = [];
-  const root = { get clientHeight() { return o.L; }, getBoundingClientRect: () => ({ bottom: o.R == null ? o.L : o.R }), style: { height: '' }, classList: { toggle(c, on) { if (on) cls.add(c); else cls.delete(c); }, add(c) { cls.add(c); }, contains(c) { return cls.has(c); } }, setAttribute() {} };
-  const doc = { hidden: false, documentElement: root, body: null, addEventListener() {}, getElementById: (id) => (id === 'app' && o.app ? o.app : null), querySelectorAll: () => [] };
+  const root = { get clientHeight() { return o.L; }, getBoundingClientRect: () => ({ bottom: o.R == null ? o.L : o.R }), style: { height: '' }, classList: { toggle(c, on) { if (on) cls.add(c); else cls.delete(c); }, add(c) { cls.add(c); }, remove(c) { cls.delete(c); }, contains(c) { return cls.has(c); } }, setAttribute() {} };
+  const DL = {};
+  const doc = { hidden: false, documentElement: root, body: null, addEventListener(k, f) { (DL[k] = DL[k] || []).push(f); }, getElementById: (id) => (id === 'app' && o.app ? o.app : null), querySelectorAll: () => [] };
   const g = { URL, document: doc, location: { origin: 'https://class.ownify.co.kr', pathname: '/', search: '', href: 'https://class.ownify.co.kr/' },
     navigator: { userAgent: o.ua, maxTouchPoints: 5, sendBeacon: (u, b) => { (o.beacons = o.beacons || []).push(b); return true; } }, localStorage: null, sessionStorage: null,
     get innerHeight() { return o.I; }, innerWidth: 1366,
@@ -29,7 +30,8 @@ function setup(o) {
   const set = (v) => { Object.assign(o, v); (VL.resize || []).forEach((f) => f()); (WL.resize || []).forEach((f) => f()); };
   const flush = () => { const f = timers.splice(0); f.forEach((x) => x && x()); };
   const scroll = (v) => { Object.assign(o, v); (VL.scroll || []).forEach((f) => f()); (WL.scroll || []).forEach((f) => f()); };
-  return { g, o, root, cls, set, scroll, flush, snaps, timers, vgap: () => (o.beacons || []).filter((b) => /vgap/.test(b)), h: () => root.style.height, on: () => cls.has('onf-vcut') };
+  const fire = (k) => { (DL[k] || []).forEach((f) => f()); (WL[k] || []).forEach((f) => f()); };
+  return { g, o, root, cls, doc, fire, set, scroll, flush, snaps, timers, vgap: () => (o.beacons || []).filter((b) => /vgap/.test(b)), h: () => root.style.height, on: () => cls.has('onf-vcut') };
 }
 
 console.log('[📐 보이는 키 맞춤 — vhFit]');
@@ -106,6 +108,17 @@ t('🧱 껍데기는 안 움직인다(2026-12-05 지붕 still) — 표식 · 굴
   assert.strictEqual(s.snaps.length, 2, '⛔ 핀치 중에 되돌렸다');
   s.o.app.hidden = true; s.scroll({ Y: 30, O: 30 }); s.flush();
   assert.strictEqual(s.snaps.length, 2, '⛔ 로그인 화면(액자 숨음)을 못 굴리게 했다');
+});
+t('🔁 다른 탭에서 돌아오면 튕김 끔을 다시 건다(2026-12-05 vsnap s658) — 표식을 뗐다가 두 장 뒤 다시 · 숨은 채면 안 건드림', () => {
+  const s = setup({ L: 1024, I: 892, V: 892, app: { hidden: false } }); s.g.ONF.frame.still();
+  for (const k of ['visibilitychange', 'pageshow', 'focus']) {
+    s.timers.length = 0; s.fire(k);
+    assert.strictEqual(s.cls.has('onf-still'), false, '⛔ ' + k + ': 표식을 안 뗐다(웹킷이 튕김 끔을 다시 안 보낸다)');
+    s.flush(); assert.strictEqual(s.cls.has('onf-still'), false, '⛔ ' + k + ': 한 장 만에 다시 달았다(같은 그림 안에서 바뀌면 안 보낸다)');
+    s.flush(); assert.strictEqual(s.cls.has('onf-still'), true, '⛔ ' + k + ': 다시 안 달았다(튕김 켬으로 남는다)');
+  }
+  s.doc.hidden = true; s.fire('visibilitychange');
+  assert.strictEqual(s.cls.has('onf-still'), true, '⛔ 숨는 중에 표식을 뗐다');
 });
 t('🧱 두 껍데기가 같은 지붕을 부른다 · 튕김 끔 CSS 는 표식 하나', () => {
   const css = fs.readFileSync(path.join(ROOT, 'assets', 'onf-ui.css'), 'utf8'), th = fs.readFileSync(path.join(ROOT, 'teacher', 'index.html'), 'utf8');
