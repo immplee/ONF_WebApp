@@ -1037,6 +1037,7 @@ ta('S4y 확장 창 첫 판 = 선생님 창이 담아 둔 그 교재 열쇠(cf) �
   assert.strictEqual(s.frameEl.src, OUT_BOOK);
   s.send({ onf: 'outHello' }, s.homeWin, OUT_O);
   assert.deepStrictEqual(boots(s.homeWin), [[{ onf: 'outBoot', tok: '', src: XS, cf: { f: 'FILE_ID_0123456789', s: 'E3', k: KT(now + 3600) } }, OUT_O]], '⛔ 확장 창이 담긴 열쇠를 안 실었다(회차 = 주소 E3)');
+  assert.strictEqual(s.okN.n, 1, '⛔ 확장 창 첫 판이 떴는데 로고 막(hooks.ok)을 안 걷었다(Peter 2026-12-05 「로고가 항상 중간에서 멈춰」 — 60%에서 30초)');
   // ③ 기한 30초 남음 · 다른 교재 → cf null
   for (const [nm, m] of [['기한 임박', { FILE_ID_0123456789: { k: KT(now + 30), at: 1 } }], ['다른 교재', { OTHER_FILE_0123456: { k: KT(now + 3600), at: 1 } }], ['꼴 틀림', { FILE_ID_0123456789: { k: 'nope', at: 1 } }]]) {
     const x = wsetup({ src: XS, ls: UL({ onfCfKeep: JSON.stringify(m) }) });

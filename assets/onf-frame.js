@@ -610,7 +610,7 @@
     } catch (e) { return null; }
   }
   function extTchBook(src) { return /[?&]mode=share(&|$)/.test(src) && !/[?&]embed=1(&|$)/.test(src) && /[?&]ttok=[^&]/.test(src) && /[?&]ext=1(&|$)/.test(src); }
-  function outOpen(el, u, cf, tok, onBack) {
+  function outOpen(el, u, cf, tok, onBack, hooks) {   // hooks = 첫 판의 로고 막(onf-load.js) — 넘기면 hello 에 ok
     cfKeep(cf);   // 🔑 위 확장 창 사본 열쇠
     try { global.localStorage.setItem('onfOutUsed', String(Date.now())); } catch (eU) {}
     var cur, h = { stop: function () { cur.stop(); }, stuck: function () { return cur.stuck(); } };   // 🛟 전 판으로 다시 열어도 부른 쪽 손잡이 하나(stop 이 지금 판을 멈춘다)
@@ -620,7 +620,7 @@
         try { console.info('[onf] 정적 판이 안 떴다 — 지금 길로 다시'); } catch (eC) {}
         fallBack('book', why);
         onBack(why);
-      }, tok);
+      }, tok, hooks);
     })();
     return h;
   }
@@ -1845,7 +1845,7 @@
     else if (extTchBook(src) && outOk(src)) {   // 🖥️ 확장 창 첫 판 = 선생님 보기 교재(ttok)도 정적 /book/(아래 extTchBook)
       mainOut = true; flushStop();
       var xcf = cfKept(src);   // 🔑 위 확장 창 사본 열쇠 — 선생님 창이 담아 둔 그 교재 열쇠로 Worker 에서(없으면 종전 다리 · 판이 bk:boot:nocf 를 남긴다)
-      outOpen(frameEl, src, xcf, '', function () { mainOut = false; appWin = null; histWin = null; histOrigin = ''; mainExec(); });
+      outOpen(frameEl, src, xcf, '', function () { mainOut = false; appWin = null; histWin = null; histOrigin = ''; mainExec(); }, opts.hooks || null);   // ⏳ 로고 막에 ok(Peter 2026-12-05 「로고가 항상 중간에서 멈춰」 — hooks 가 빠져 막이 60%에서 30초 기다렸다)
     }
     else if (wq) (bookCfFor(src, null, wq) || Promise.resolve(null)).then(function (cf) {   // 📖 판 사본 힌트와 한 지붕(bookCfFor)
       if (!cf) { gpSh('book', 'nocf'); return mainExec(); }   // 🔭 첫 판 사본 힌트 없음 → 통째 구글(위 gpSh)
@@ -2038,7 +2038,7 @@
       b.by = by; mhVis(b, show);
       if (b.src === src) return;
       b.src = src; MH.fresh = true; if (b.h) try { b.h.stop(); } catch (e) {}
-      b.h = mhStatic(src) ? outOpen(b.el, src, null, '', function () { if (b.src === src) b.h = openExec(b.el, src, null, null); }) : openExec(b.el, src, null, null);
+      b.h = mhStatic(src) ? outOpen(b.el, src, cfKept(src), '', function () { if (b.src === src) b.h = openExec(b.el, src, null, null); }) : openExec(b.el, src, null, null);
     }
     /** 수업 자료 확장 주소 → 정적 /hwext/ 를 겹 액자에 · fail(까닭) = 못 섰다(부른 쪽이 주소를 옮긴다) · false = 이 꼴·이 기기는 못 연다 */
     function mhHw(url, fail) {

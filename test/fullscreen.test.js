@@ -313,11 +313,18 @@ t('🖥️ 모니터 창 갈아타기 = 문서 그대로 · 겹 액자(2026-12-0
   assert.ok(bkBox.style.visibility === '' && loads().length === 1, '⛔ 미리 띄우기가 보이는 옆 교재를 숨기거나 갈아 끼웠다');
   p.m.send({ onf: 'extBook', href: 'https://evil.example/?t=T2&mode=share' }, hx.contentWindow, OUT);
   assert.ok(bkBox.style.visibility === '', '⛔ 모르는 꼴 주소에 옆 교재를 숨겼다(선생님 껍데기는 그대로)');
-  const BK = 'https://class.ownify.co.kr/?t=T2&mode=share&fileId=F2&sheetName=E1&ttok=TT&tas=Peter&tsg=SG&ext=1';
+  const BK = 'https://class.ownify.co.kr/?t=T2&mode=share&fileId=F2_0123456789&sheetName=E1&ttok=TT&tas=Peter&tsg=SG&ext=1';
+  // 🔑 갈아탈 때도 선생님 창이 담아 둔 그 교재 열쇠(cfKept)를 싣는다(Peter 2026-12-05 「다른 학생 교재로 옮겨 갈 때 로딩이 늦어」 — 종전 null = 구글 다리)
+  p.m.g.atob = (x) => Buffer.from(x, 'base64').toString('binary');
+  const KK = 'v1.' + Buffer.from(JSON.stringify({ f: 'F2_0123456789', e: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url') + '.c2ln';
+  store.onfCfKeep = JSON.stringify({ F2_0123456789: { k: KK, at: 1 } });
   p.t.send({ onf: 'monGo', url: BK }, book, OUT);
   assert.deepStrictEqual(p.rep, [], '⛔ 교재로 갈아탈 때 문서를 옮겼다');
   assert.ok(loads()[1] === 'https://app.ownify.co.kr/book/' && bkBox.style.visibility === '',   // ⚡ 2026-12-05 「확장 창 너무 느려」 — 선생님 보기 교재도 정적 판(첫 판·선생님 창과 같은 outOpen)
     '⛔ 교재(선생님 보기)를 정적 판으로 안 열었다 ' + JSON.stringify(loads()));
+  p.m.send({ onf: 'outHello' }, bk.contentWindow, OUT);
+  const ob = bk.contentWindow.got.map((x) => x[0]).filter((x) => x.onf === 'outBoot').pop();
+  assert.ok(ob && ob.cf && ob.cf.k === KK && ob.cf.f === 'F2_0123456789' && ob.cf.s === 'E1', '⛔ 교재로 갈아탈 때 담아 둔 열쇠(cf)를 안 실었다(구글 다리로 느리게) ' + JSON.stringify(ob));
   p.t.send({ onf: 'monGo', url: HW }, book, OUT);
   assert.ok(/fileId=F9&.*embed=1/.test(loads()[2]) && bkBox.style.visibility === '', '⛔ 같은 수업 자료로 돌아왔는데 옆 교재가 사라졌다(판은 다시 안 읽어 extBook 을 다시 안 보낸다) ' + JSON.stringify(loads()));
   p.m.send({ onf: 'extBook', href: '' }, hx.contentWindow, OUT);
