@@ -1910,7 +1910,8 @@
        처음 판(#app)은 첫 갈아타기에 비운다(안 보이는 채 옛 학생을 따라가며 일하지 않게 · 선생님 껍데기 교재 칸 .onf-extbk 도 숨김).
        겹 액자에 .onf-extbk 를 단다 — 선생님 껍데기 mode=hwext 의 보이는 칸 맞춤(hwx · TV 위 띠)이 같은 이름을 잡는다. ⛔ 말은 이 겹 액자 창·우리 판 출처만 받는다. */
     var MH_BLANK_MS = 90000;   // 처음 판 비우기 유예(아래 mhOld)
-    var MH = { bk: null, hx: null, old: false, side: '' };   // side = 수업 자료 판이 마지막으로 보이게 한 옆 교재('' = 숨김) — go 로 다른 화면에 갔다 돌아와도 그대로(그 판은 다시 안 읽어 extBook 을 다시 안 보낸다)
+    var MH = { bk: null, hx: null, old: false, side: '', fresh: false };   // fresh = 이번 go 가 판을 새로 읽기 시작했다(갈아타는 중 덮개 · MON)
+    var MH_ = MH;   // side = 수업 자료 판이 마지막으로 보이게 한 옆 교재('' = 숨김) — go 로 다른 화면에 갔다 돌아와도 그대로(그 판은 다시 안 읽어 extBook 을 다시 안 보낸다)
     function mhBox(z) {
       var box = doc.createElement('div'), el = doc.createElement('iframe');
       box.className = 'onf-extbk onf-monbox'; box.style.cssText = 'position:fixed;inset:0;z-index:' + z + ';background:var(--bg,#1d1712);visibility:hidden';
@@ -1952,7 +1953,7 @@
       var b = MH.bk || (MH.bk = mhBox(62));
       b.by = by; mhVis(b, show);
       if (b.src === src) return;
-      b.src = src; if (b.h) try { b.h.stop(); } catch (e) {}
+      b.src = src; MH.fresh = true; if (b.h) try { b.h.stop(); } catch (e) {}
       b.h = mhStatic(src) ? outOpen(b.el, src, null, '', function () { if (b.src === src) b.h = openExec(b.el, src, null, null); }) : openExec(b.el, src, null, null);
     }
     /** 수업 자료 확장 주소 → 정적 /hwext/ 를 겹 액자에 · fail(까닭) = 못 섰다(부른 쪽이 주소를 옮긴다) · false = 이 꼴·이 기기는 못 연다 */
@@ -1965,7 +1966,7 @@
       if (b.src === src && !b.dead) { if (MH.side) mhBook(MH.side, 'hx', true); else if (MH.bk) { mhVis(MH.bk, false); MH.bk.by = ''; } return true; }   // 같은 판으로 돌아옴 — 옆 교재도 떠날 때 그대로
       MH.side = ''; if (MH.bk) { mhVis(MH.bk, false); MH.bk.by = ''; }
       if (b.h) b.h();
-      b.src = src; b.dead = false; b.hi = false; b.drawn = false; b.fail = fail;
+      b.src = src; MH.fresh = true; b.dead = false; b.hi = false; b.drawn = false; b.fail = fail;
       b.h = helloWait(b.el, OUT_MS, function () { mhHwFail(b, 'hello'); });
       b.tm = 0;
       try { if (b.el.isConnected && b.el.contentWindow) b.el.contentWindow.location.replace(src); else b.el.src = src; } catch (e) { b.el.src = src; }   // 📱 replace — openExec 끝 주석(WebKit 기록 칸)
@@ -2008,26 +2009,46 @@
     }
     if (monIs) global.addEventListener('message', mhMsg);
     if (MCH && monIs) {
-      var myKey = monKey(global.location.href), cov = null, covT = 0;
-      var beat = function () { monPost(cov ? { k: 'beat', key: myKey, cov: 1 } : { k: 'beat', key: myKey }); };   // cov = 로고에 덮여 있다 — 이 화면 판이 앞에 보이면 걷어 간다(갇힘 되살리기 · 2026-11-25)
-      var uncover = function () { clearTimeout(covT); covT = 0; if (cov) { cov.remove(); cov = null; monLog('monuncov'); } };
+      var myKey = monKey(global.location.href), cov = null, covT = 0, covGo = 0;
+      /* ⏳ 덮개 얼굴 = 대기 화면 한 지붕(onf-load.js ONF.load.face — 홈페이지 로딩과 같은 갈색·주황 글자 · Peter 2026-12-05) · 그 파일이 안 실린 문서는 종전 아이콘 */
+      var covMake = function () {
+        var c = doc.createElement('div'); c.id = 'onfMonIdle';
+        c.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#1E1611;display:flex;align-items:center;justify-content:center;pointer-events:none';
+        if (global.ONF && global.ONF.load && typeof global.ONF.load.face === 'function') global.ONF.load.face(c);
+        else c.innerHTML = '<img src="/assets/icon/onf-512.png" alt="" style="width:128px;height:128px;border-radius:28px;opacity:.9">';
+        (doc.body || doc.documentElement).appendChild(c); return c;
+      };
+      /* 🔀 갈아타는 동안도 같은 덮개(Peter 2026-12-05 「다른 학생 자료로 이동하는 과정에는 그 화면이 대기 화면으로」) — 새 판이 그려졌다고 말할 때까지
+         (교재·카드 = bookHi · 수업 자료 = outDrawn · 제목 title) 덮고 0.3초 뒤 걷는다 · 15초면 무슨 일이 있어도 걷는다.
+         ⚠️ 이 덮개는 beat 의 cov 로 알리지 않는다 — 알리면 선생님 판이 「갇혔다」(_monHeal)로 읽고 같은 go 를 다시 보내 그리기 전에 걷혔다. */
+      var GO_COV_MS = 15000;
+      var covOn = function (why) { clearTimeout(covT); covT = 0; if (!cov) cov = covMake(); monLog('moncov ' + why); };
+      var goCover = function () { covOn('go'); clearTimeout(covGo); covGo = setTimeout(function () { covGo = 0; uncover(); }, GO_COV_MS); };
+      global.addEventListener('message', function (ev) {
+        var d = ev && ev.data; if (!covGo || !d || typeof d !== 'object' || !isAppOrigin(ev.origin)) return;
+        if (d.onf !== 'bookHi' && d.onf !== 'outDrawn' && d.onf !== 'title') return;
+        if (![MH.bk, MH.hx].some(function (x) { return x && x.box.style.visibility !== 'hidden' && mhIn(ev.source, x.el); })) return;
+        clearTimeout(covGo); covGo = setTimeout(function () { covGo = 0; uncover(); }, 300);
+      });
+      var beat = function () { monPost(cov && !covGo ? { k: 'beat', key: myKey, cov: 1 } : { k: 'beat', key: myKey }); };   // cov = 로고에 덮여 있다 — 이 화면 판이 앞에 보이면 걷어 간다(갇힘 되살리기 · 2026-11-25)
+      var uncover = function () { clearTimeout(covT); covT = 0; clearTimeout(covGo); covGo = 0; if (cov) { try { cov.remove(); } catch (e) {} cov = null; monLog('monuncov'); } };   // ⚠️ 못 걷어도 go 는 계속(던지면 갈아타기를 통째로 잃는다)
       MCH.onmessage = function (e) {
         var o = e && e.data; if (!o || typeof o !== 'object') return;
         if (o.k === 'who') { beat(); return; }
         if (o.k === 'go' && extOk(o.url)) {
-          uncover(); if (monKey(o.url) === myKey) { beat(); return; }
+          if (monKey(o.url) === myKey) { if (!covGo) uncover(); beat(); return; }   // 같은 화면 — 갈아타는 중 덮개는 그 판이 그렸다고 할 때까지 둔다
+          uncover();
           var to = String(o.url), move = function () { try { global.location.replace(to); } catch (x) {} };
-          if (mhGo(to, function () { if (myKey === monKey(to)) move(); })) {
-            myKey = monKey(to); beat();
+          MH.fresh = false;
+          if (mhGo(to, function () { if (myKey === monKey(to)) { uncover(); move(); } })) {
+            myKey = monKey(to); if (MH.fresh) goCover(); beat();   // 새로 읽는 판만 — 이미 그려 둔 판으로 돌아오면(같은 주소) 덮을 까닭이 없다
             try { var nu = new URL(to); global.history.replaceState(global.history.state, '', nu.pathname + nu.search + nu.hash); } catch (x) {}   // 🔄 새로고침·탭 되살림(아이패드가 숨은 탭을 내렸다 다시 읽음)도 지금 화면으로 — 종전엔 옛 화면(다른 학생일 수도)으로 섰다 · 경로만(script 주소는 class 로 넘어온다 — vercel.json)
           } else move();   // 🖥️ 위 MH — 전체 화면 그대로 · 못 서면 그때 옮김(그 사이 또 갈아탔으면 안 옮김)
           return;
         }
+        if (o.k === 'idle' && o.key === myKey && covGo) { clearTimeout(covGo); covGo = 0; monLog('moncov idle'); beat(); return; }   // 갈아타는 중 덮개가 곧 로고 화면 덮개 — 새 판이 그려져도 걷지 않는다(준비 모드 등)
         if (o.k === 'idle' && o.key === myKey && !cov && !covT) { var why = String(o.why || '?').slice(0, 12); covT = setTimeout(function () {
-          covT = 0; cov = doc.createElement('div'); cov.id = 'onfMonIdle';
-          cov.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#1d1916;display:flex;align-items:center;justify-content:center;pointer-events:none';
-          cov.innerHTML = '<img src="/assets/icon/onf-512.png" alt="" style="width:128px;height:128px;border-radius:28px;opacity:.9">';
-          (doc.body || doc.documentElement).appendChild(cov);
+          covT = 0; cov = covMake();
           monLog('moncov ' + why); beat();   // 바로 알린다 — 판이 앞에 보이면 2초 박자를 안 기다리고 걷는다
         }, 1500); }
       };

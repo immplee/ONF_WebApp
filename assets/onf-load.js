@@ -313,8 +313,18 @@
     };
   }
 
+  /* ⏳ 대기 화면 한 지붕(Peter 2026-12-05 「학생이 보면 안 되는 화면은 홈페이지 로딩처럼 갈색에 가운데 주황 로고 · 대기 화면은 전부 같은 지붕」) —
+     확장 창 로고 덮개(onf-frame.js MON #onfMonIdle · 갈아타는 동안도)가 이 하나로 그린다. 바탕은 다크 모드와 무관하게 갈색 하나(학생 화면 TV 에서 늘 같게).
+     ⚠️ 쌍둥이: Ownify ONF_CardCopy_Js onfWaitFace(구글·정적 교재 판 안 덮개 — 같은 색·같은 글자 ONF_Brand_Svg). 하나를 바꾸면 둘 다. */
+  var WAIT_BG = '#1E1611';
+  function face(el) {
+    el.style.background = WAIT_BG; el.style.display = 'flex'; el.style.alignItems = 'center'; el.style.justifyContent = 'center';
+    el.innerHTML = '<svg viewBox="' + VB + '" aria-hidden="true" focusable="false" style="display:block;width:min(62vw,300px);height:auto;fill:' + ORANGE + '">' + LETTERS.join('') + '</svg>';
+    return el;
+  }
+
   global.ONF = global.ONF || {};
-  global.ONF.load = { bind: bind,
+  global.ONF.load = { bind: bind, face: face,
     /* 검사용으로만 — 화면 코드에서 부르지 마라 */
     _t: { readOn: readOn, isReload: isReload, expected: expected, remember: remember, curve: curve, stage: stage, fillMs: fillMs, brandOk: brandOk, pick: pick, on: function () { return !!box; } } };
 })(window);
