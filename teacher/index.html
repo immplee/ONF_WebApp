@@ -74,7 +74,6 @@ var tPre = (function () {
 <link rel="stylesheet" href="../assets/onf-ui.css">
 <style>
   html, body { margin:0; height:100%; background:var(--onf-bg); }
-  html.onf-vcut body { contain:layout; }   /* 📐 보이는 키 맞춤(onf-frame.js vhFit · 2026-11-16) — 쌍둥이 = assets/onf-ui.css · 고정 요소(과제 판·교재 판)가 보이는 키에 붙게 */
   /* ⛔ z-index 를 학생 액자와 **같은 겹침**으로 둔다(assets/onf-ui.css 의 .onf-full iframe).
      회전자(.onf-wait)는 z-index:0 이라 액자 뒤에 있고, 액자가 한 픽셀이라도 그리는 순간
      저절로 덮인다 — 걷는 JS 가 없으니 **노크를 놓쳐도 회전자에 갇히지 않는다**(2026-08-14 사고).
@@ -86,8 +85,6 @@ var tPre = (function () {
        아이폰(WebKit)은 그 빈 액자를 흰 종이로 칠한다(2026-10-14 Peter 「로그인 화면 아래 절반이 하얗다」 · WKWebView 실측 y=332 부터 흰색). */
   #wait[hidden] { display:none; }
   #app[hidden] { display:none; }
-  /* 🖥️ 화면 확장 창 = 보이는 칸에 딱(아래 hwxFit · 2026-11-04) — 액자·교재 칸 둘 다 · inline inset:0 을 이기게 !important */
-  html.onf-hwx #app, html.onf-hwx .onf-extbk { position:fixed !important; left:var(--hwx-l, 0px) !important; top:var(--hwx-t, 0px) !important; width:var(--hwx-w, 100%) !important; height:var(--hwx-h, 100%) !important; right:auto !important; bottom:auto !important; }
   /* 8초 뒤 안내는 여러 줄이라 가운데정렬을 눌러 준다(.onf-wait 는 한 줄 기준이라 안 걸어 뒀다).
      ⚠️ 여백·줄바꿈도 여기서 준다 — `.onf-wait` 는 학생 액자와 **같이 쓰는** 조각이라
        거기에 넣으면 「불러오는 중이에요」 한 줄까지 같이 바뀐다.
@@ -323,15 +320,7 @@ function say(msg) { document.getElementById('why').textContent = msg || ''; }
 /* 🔁 스스로 다시 연 자리 기록(2026-10-30 Peter 「몇 번 새로 고침하다 보면 갑자기 자동으로 새로 고침된다」) — 껍데기가 사람 손 없이 다시 읽거나(location.reload)
    액자를 다시 열거나 다시 로그인하러 가는 자리마다 한 줄: Worker /clog [{k:'err', c:'reopen:<까닭>', d:기기 꼴}] — 라이브에서 어느 자리였는지 보인다.
    ⛔ 값(토큰·주소·이름)은 안 싣는다 · sendBeacon 만(떠나는 순간에도 간다 · 못 보내면 그만 · 화면 일은 안 바꾼다). Worker 주소 = onf-frame.js 상수(ONF.frame.WORKER). */
-function reopenLog(why) {
-  rlMark();   // 🔭 아래 rlLost — 우리가 부른 다시 읽기는 「기록 없는 다시 읽힘」으로 안 센다
-  try {
-    var w = window.ONF && ONF.frame && ONF.frame.WORKER, v = navigator, u = v.userAgent || '';
-    if (!w || !v.sendBeacon || !/^[a-z0-9-]{1,30}$/.test(why)) return;
-    var d = /iPad/.test(u) || (/Macintosh/.test(u) && v.maxTouchPoints > 1) ? 'ipad' : /iPhone|iPod/.test(u) ? 'ios' : /Macintosh/.test(u) ? 'mac' : /Windows/.test(u) ? 'win' : /Android/.test(u) ? 'and' : 'other';
-    v.sendBeacon(w + '/clog', JSON.stringify([{ k: 'err', c: 'reopen:' + why, d: d }]));
-  } catch (e) {}
-}
+function reopenLog(why) { try { ONF.frame.reopen(why); } catch (e) {} }   // 한 벌 = onf-frame.js reopen(표시 onfRlAt + clog · 학생 껍데기와 같이)
 
 /* 로그인 결과 — 여기서 받는 건 **구글이 서명한 ID 토큰** 하나뿐이다. */
 function onCredential(res) {
@@ -997,51 +986,7 @@ function hwBkUnpark() {
   hwBk.parked = false;
   if (hwBk.win) { try { hwBk.win.postMessage({ onf: 'bookPark', on: false }, hwBk.origin); } catch (e) {} setTimeout(hwBkRsTell, 150); } else hwBk.unpark = true;   // 🔄 숨긴 채 노크했던 옆 교재 — 보인 뒤(교재가 제 크기를 받은 뒤 · 다른 출처 액자는 크기가 늦게 간다) 되살리기(위 hwBkRs)
 }
-/* 🖥️ 확장 창 = 보이는 칸에 딱(Peter 2026-11-04 TV 사진 「좌우상하 여백이 일정하지 않고 아래 여백이 없어 — 정가운데로」).
-   재현기는 16:9·4:3·세로 모두 위아래 12px 로 가운데 — 어긋남은 실기기(아이패드 크롬 창을 모니터로 옮겨 전체 화면)에서만 난다.
-   추정: 껍데기 높이(100% = innerHeight)가 실제로 보이는 칸(visualViewport · 안전 영역)보다 커서 안쪽 「가운데」가 화면 밖까지 셌다.
-   → 액자(#app)·교재 칸(.onf-extbk)을 보이는 칸(visualViewport 자리·크기 − 안전 영역)에 둔다 · 크기·전체 화면이 바뀔 때마다 ·
-   숫자가 바뀌면 한 줄 기록(clog perf 'hwvp:W,H,vw,vh,vt,안전 위,아래,왼,오,전체 화면' · 한 창 8줄까지) — 추정이 틀렸으면 이 숫자로 다시 본다.
-   ⛔ 확대(pinch · scale≠1)는 안 따른다 — 그건 보이는 칸이 아니라 돋보기다. */
-if (new URLSearchParams(location.search).get('mode') === 'hwext') (function () { try {   // ⛔ 무엇이 던져도 껍데기는 그대로(맞춤만 빠진다 = 종전 100%)
-  var de = document.documentElement, pr = null, last = '', n = 0, tm = 0;
-  function px(v) { return Math.round(parseFloat(v) || 0); }
-  function fit() { try {
-    if (!pr && document.body) { pr = document.createElement('div'); pr.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'; document.body.appendChild(pr); }
-    var cs = pr ? getComputedStyle(pr) : null, st = cs ? px(cs.paddingTop) : 0, sr = cs ? px(cs.paddingRight) : 0, sb = cs ? px(cs.paddingBottom) : 0, sl = cs ? px(cs.paddingLeft) : 0;
-    var W = window.innerWidth || 0, H = window.innerHeight || 0, vv = window.visualViewport, z1 = !vv || Math.abs((vv.scale || 1) - 1) < 0.01;
-    var vw = vv && z1 ? Math.min(W, Math.round(vv.width)) : W, vh = vv && z1 ? Math.min(H, Math.round(vv.height)) : H, vt = vv && z1 ? Math.max(0, Math.round(vv.offsetTop)) : 0, vl = vv && z1 ? Math.max(0, Math.round(vv.offsetLeft)) : 0;
-    /* ⛔ 보이는 칸이 창보다 15% 넘게 작으면 안 믿는다(Peter 2026-11-25 「확장 화면이 반으로 잘려 위쪽에만 작게 뜨고 아래에 불러오는 중」) — 모니터에 옮긴 아이패드 창이
-       보이는 칸 높이를 394·669·892(창 1560)로 잘못 알렸다(clog hwvp 11-18·11-25) · 액자가 그 높이로 줄어 위에만 그려지고 아래로 껍데기 「불러오는 중」이 비쳤다.
-       실기기 기록 61줄 중 맞는 차이는 0 — 확장 창엔 키보드도 없다. ponytail: 85% 문턱 — 맞는 큰 차이가 생기면 그때 다시. */
-    var ok = vw >= W * 0.85 && vh >= H * 0.85, fw = ok ? vw : W, fh = ok ? vh : H, ft = ok ? vt : 0, fl = ok ? vl : 0;   // 기록(hwvp)엔 받은 값 그대로
-    de.style.setProperty('--hwx-l', (fl + sl) + 'px'); de.style.setProperty('--hwx-t', (ft + st) + 'px');
-    var fs = document.fullscreenElement || document.webkitFullscreenElement ? 1 : 0, band = tvBand(W, H, fs);
-    de.style.setProperty('--hwx-w', Math.max(0, fw - sl - sr) + 'px'); de.style.setProperty('--hwx-h', Math.max(0, fh - st - sb - band) + 'px');
-    var sc = window.screen || {}, k = [W, H, vw, vh, vt, st, sb, sl, sr, fs, sc.width || 0, sc.height || 0, window.screenY || 0, band].join(',');
-    if (k !== last && n < 8) { last = k; clearTimeout(tm); tm = setTimeout(function () { n++; hwvpLog(k); }, 800); }
-    de.classList.add('onf-hwx');   // 값을 다 단 뒤에 켠다(반쯤 단 값으로 액자가 0 이 되지 않게)
-  } catch (e) {} }
-  /* 📺 TV 위 띠(Peter 2026-11-04 두 번째 TV 사진 「아래 여백은 생겼는데 위가 아직 한참 넓어」) — 기록 hwvp:3008,1560,…,전체 화면 1:
-     아이패드 창을 모니터로 옮겨 전체 화면이어도 창 위쪽 ~130px 는 아이패드 상태 줄 자리라 창이 TV 보다 낮다(3008÷1560 = 1.93 > 16:9).
-     창 안 가운데 = TV 로 보면 그 띠만큼 아래로 쏠림 → 그 띠만큼 아래를 비워 TV 전체 기준 가운데로.
-     띠 = 화면 크기를 알려 주면(screen.width 가 창 폭과 같고 더 높으면) 그 차 · 모르면 16:9 화면으로 셈 · 아이패드·전체 화면만 · 창 높이의 15% 넘으면(21:9 등) 안 함 */
-  function tvBand(W, H, fs) {
-    if (!fs || devKind() !== 'ipad' || !(W > 0 && H > 0)) return 0;
-    var sc = window.screen || {}, sw = sc.width || 0, sh = sc.height || 0, b = Math.abs(sw - W) <= 2 && sh > H ? sh - H : W / H > 16 / 9 + 0.02 ? Math.round(W * 9 / 16 - H) : 0;
-    return b > 0 && b <= H * 0.15 ? Math.round(b) : 0;
-  }
-  function hwvpLog(k) {
-    try { var w = window.ONF && ONF.frame && ONF.frame.WORKER; if (w && navigator.sendBeacon) navigator.sendBeacon(w + '/clog', JSON.stringify([{ k: 'perf', c: 'hwvp:' + k, d: devKind() }])); } catch (e) {}
-  }
-  function devKind() { var v = navigator, u = v.userAgent || ''; return /iPad/.test(u) || (/Macintosh/.test(u) && v.maxTouchPoints > 1) ? 'ipad' : /iPhone|iPod/.test(u) ? 'ios' : /Macintosh/.test(u) ? 'mac' : /Windows/.test(u) ? 'win' : /Android/.test(u) ? 'and' : 'other'; }
-  window.addEventListener('resize', fit);
-  if (window.visualViewport) { window.visualViewport.addEventListener('resize', fit); window.visualViewport.addEventListener('scroll', fit); }
-  document.addEventListener('fullscreenchange', function () { fit(); setTimeout(fit, 300); });
-  document.addEventListener('webkitfullscreenchange', function () { fit(); setTimeout(fit, 300); });
-  if (document.body) fit(); else document.addEventListener('DOMContentLoaded', fit);
-  window.onfHwxFit = fit;   // 검사용
-} catch (e0) {} })();
+/* 🖥️ 확장 창 = 보이는 칸에 딱(hwxFit) — assets/onf-frame.js 맨 끝으로 옮겼다(2026-12-05 · 학생 확장 창 ext=1 도 같은 한 벌). */
 /* 🖥️ 과제 판 확장 창(mode=hwext · 2026-10-29) — 「교재 옆에」 수업에서 공유가 교재로 넘어가면 안쪽(ONF_HwExt_Html)이 그 교재 주소를 보낸다(extBook) →
    시트만 보는 교재 칸(ext=1)을 위에 겹친다 · 과제 판으로 돌아오면 숨긴다(한 번 띄운 칸은 숨겨 두고 다시 써서 오갈 때 다시 안 읽는다).
    ⛔ 안쪽 창(appWin)이 보낸 것만 · 주소는 학생 판과 같은 거름(teacherBookSrc) */
@@ -1807,12 +1752,12 @@ function bookShow(p, left, m, r) {
      길 = ready(숨긴 판이 이미 노크했다 — 0초) · wait(숨긴 판이 아직 뜨는 중) · swap(판 갈아 끼우기 · f = 답 from) · out(새 정적 판) · gas(새 구글 판) · back(정적 판 → 구글로 물러남)
      ⛔ 값(주소·토큰) 없음 · sendBeacon · 30초 넘게 안 뜨면 ms 600000(Worker 상한)으로 한 줄(그 뒤 오는 노크는 버린다). */
 var TBK_N = 0;
-function tbkDev() { var v = navigator, u = v.userAgent || ''; return /iPad/.test(u) || (/Macintosh/.test(u) && v.maxTouchPoints > 1) ? 'ipad' : /iPhone|iPod/.test(u) ? 'ios' : /Macintosh/.test(u) ? 'mac' : /Windows/.test(u) ? 'win' : /Android/.test(u) ? 'and' : 'other'; }   // = hwvp devKind(그 함수 안에 있어 여기선 못 부른다)
+function tbkDev() { return ONF.frame.dev(); }   // 한 벌 = onf-frame.js devOf
 function tbkStart(p, way) {
-  var w = window.ONF && ONF.frame && ONF.frame.WORKER, t0 = Date.now(), n = ++TBK_N, done = false, tm;
+  var t0 = Date.now(), n = ++TBK_N, done = false, tm;
   function say(way2, f, ms) {
     if (done) return; done = true; clearTimeout(tm);
-    try { if (w && navigator.sendBeacon) navigator.sendBeacon(w + '/clog', JSON.stringify([{ k: 'perf', c: 'tbook ' + way2 + ' n' + n, f: String(f || '').slice(0, 40), d: tbkDev(), ms: ms }])); } catch (e) {}
+    try { ONF.frame.beacon({ k: 'perf', c: 'tbook ' + way2 + ' n' + n, f: String(f || '').slice(0, 40), ms: ms }); } catch (e) {}   // 한 벌 = onf-frame.js whoBeacon(d·b 를 붙인다)
   }
   if (way === 'ready') { say('ready', '', 0); return null; }
   tm = setTimeout(function () { say(way, 'late', 600000); }, 30000);
@@ -1892,19 +1837,8 @@ var RS_KEY = 'onfThOpenBook' + rsWin(), RS_MS = 12 * 3600 * 1000, rsBooted = fal
    이 껍데기가 스스로 다시 읽는 자리는 전부 reopenLog·verWatch(reopen:ver)를 거친다(rlMark). 그런데 판을 연 채(RS_KEY 남음) 표시 없이 다시 떴다 = 브라우저가 다시 읽었다
    (아이패드 메모리 부족으로 페이지를 죽였다 살림 · 사람이 ⟳). 한 줄: reopen:lost-<n 새로 열기|r 다시 읽기|b 뒤로·앞으로>-<a 홈 화면 앱|t 브라우저 탭> · 값 없음.
    ⚠️ 홈 화면 앱엔 ⟳ 단추가 없다 — lost-r-a 면 사람 손이 아니라 브라우저 몫이다. */
-var RL_KEY = 'onfRlAt';
-function rlMark() { try { sessionStorage.setItem(RL_KEY, String(Date.now())); } catch (e) {} }
-(function rlLost() {
-  try {
-    var at = Number(sessionStorage.getItem(RL_KEY)) || 0, had = !!sessionStorage.getItem(RS_KEY), n = '', app;
-    sessionStorage.removeItem(RL_KEY);
-    if (!had || Date.now() - at < 15000) return;   // 판 없이 홈만 · 우리가 방금 부른 다시 읽기
-    try { n = performance.getEntriesByType('navigation')[0].type; } catch (e) {}
-    app = !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
-    reopenLog('lost-' + (n === 'reload' ? 'r' : n === 'back_forward' ? 'b' : 'n') + '-' + (app ? 'a' : 't'));
-    sessionStorage.removeItem(RL_KEY);   // 위 reopenLog 가 찍은 표시 — 이건 다시 읽기가 아니다
-  } catch (e) {}
-})();
+function rlMark() { try { ONF.frame.rlMark(); } catch (e) {} }
+try { ONF.frame.rlLost(RS_KEY); } catch (e) {}   // 한 벌 = onf-frame.js rlLost
 /* 🪟 창마다 열쇠(2026-11-11 Peter 「남은 것 하나도 빠짐없이」) — 기억은 같은 탭 sessionStorage 라 홈 → 주소로 연 학생 창(?mode=student&t=…)을 같은 탭에서 오가면
    한 열쇠를 나눠 썼다(학생 창이 홈 판을 열고 · 홈이 학생 창 판을 열었다) → 그래서 학생 창은 mount 때 되살리기·덮개를 안 탔다(노크 때 홈 기억을 열었다).
    열쇠 끝에 창 표지: 홈 = ''(종전 그대로) · 학생 창 = '.s.' + 학생 토큰 지문(토큰은 안 적는다 · Ownify 홈 thKeyOf 와 같은 뜻) · 과제 판·확장 창 = '.' + mode(교재 판을 못 연다 · 덮개도 없다). */
@@ -2316,7 +2250,7 @@ function bkOverCatch(s) {
   if (!o || Date.now() - o.at > 1500 || o.bd < 2) return false;
   var got = bookOwner(s) === o.k ? (Number(s.bd) || 0) : 0, p = bookShown();
   if (got >= o.bd - 1 || !p || p.key !== o.k) return false;
-  try { var w = window.ONF && ONF.frame && ONF.frame.WORKER; if (w && navigator.sendBeacon) navigator.sendBeacon(w + '/clog', JSON.stringify([{ k: 'err', c: 'bkover ' + (s ? (s.lg ? 'lg' : s.onfBook ? 'bk' : s.onfHist ? 'h' : 'x') : '0') + ' ' + got + '/' + (o.bd - 1), d: tbkDev() }])); } catch (e) {}
+  try { ONF.frame.beacon({ k: 'err', c: 'bkover ' + (s ? (s.lg ? 'lg' : s.onfBook ? 'bk' : s.onfHist ? 'h' : 'x') : '0') + ' ' + got + '/' + (o.bd - 1) }); } catch (e) {}   // 한 벌 = onf-frame.js(학생 bkOverCatch 와 같은 줄)
   histBook(p); histGuard(p);   // 판 칸·「나갈까요?」 칸 다시(손짓 밖이면 줄 · 다음 톡에 쌓인다)
   if (p.hw) { try { p.hw.postMessage({ onf: 'hist-pop', id: '', s: null }, p.ho); } catch (e2) {} }   // 판 안쪽 칸은 다 빠졌다
   return true;

@@ -11,7 +11,7 @@ function run(file, beacon) {
   const code = cut(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'));
   const g = { now: 1000, sent: [], pushed: [], posted: [], shown: { key: 1, hw: { postMessage: (m) => g.posted.push(m) }, ho: 'o' } };
   const ctx = {
-    Date: { now: () => g.now }, JSON, navigator: { sendBeacon: (u, b) => g.sent.push(JSON.parse(b)[0]) }, window: { ONF: { frame: { WORKER: 'https://w' } } }, ONF: { frame: { WORKER: 'https://w' } },
+    Date: { now: () => g.now }, JSON, navigator: { sendBeacon: (u, b) => g.sent.push(JSON.parse(b)[0]) }, window: { ONF: { frame: { WORKER: 'https://w' } } }, ONF: { frame: { WORKER: 'https://w', beacon: (r) => g.sent.push(r) } },
     bookOwner: (s) => (s && (s.onfBook || s.b)) || 0, bookShown: () => g.shown, histBook: () => g.pushed.push('book'), histGuard: () => g.pushed.push('lg'),
     tbkDev: () => 'ipad', whoBeacon: (r) => g.sent.push(r),
   };

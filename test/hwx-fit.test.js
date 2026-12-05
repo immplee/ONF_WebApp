@@ -1,9 +1,9 @@
-/* 🖥️ 확장 창 = 보이는 칸에 딱(teacher/index.html hwxFit · 2026-11-04 Peter TV 사진 「아래 여백이 없어 — 정가운데로」).
+/* 🖥️ 확장 창 = 보이는 칸에 딱(assets/onf-frame.js hwxFit · 2026-12-05 선생님 껍데기에서 옮김 — 두 껍데기 확장 창 한 벌 · 2026-11-04 Peter TV 사진 「아래 여백이 없어 — 정가운데로」).
    진짜 껍데기 조각을 떼어 vm 에서 돌린다 — 보이는 칸(visualViewport)·안전 영역이 화면보다 작을 때 액자 자리·크기 · 확대(scale≠1)는 안 따름 · 숫자 기록.
    실행: node test/hwx-fit.test.js */
 const assert = require('assert'), fs = require('fs'), path = require('path'), vm = require('vm');
-const H = fs.readFileSync(path.join(__dirname, '..', 'teacher', 'index.html'), 'utf8');
-const m = /if \(new URLSearchParams\(location\.search\)\.get\('mode'\) === 'hwext'\) \(function \(\) \{ try \{[\s\S]*?\n\} catch \(e0\) \{\} \}\)\(\);/.exec(H);
+const H = fs.readFileSync(path.join(__dirname, '..', 'assets', 'onf-frame.js'), 'utf8'), CSS = fs.readFileSync(path.join(__dirname, '..', 'assets', 'onf-ui.css'), 'utf8'), TH = fs.readFileSync(path.join(__dirname, '..', 'teacher', 'index.html'), 'utf8');
+const m = /if \(window\.top === window && \/\[\?&\]\(\?:mode=hwext\|ext=1\)\(\?:&\|\$\)\/\.test\(location\.search\)\) \(function \(\) \{ try \{[\s\S]*?\n\} catch \(e0\) \{\} \}\)\(\);/.exec(H);
 let pass = 0, fail = 0;
 const t = (n, f) => { try { f(); pass++; console.log('  ✅ ' + n); } catch (e) { fail++; console.log('  ❌ ' + n + '\n     ' + e.message); } };
 function run(o) {
@@ -14,16 +14,16 @@ function run(o) {
     location: { search: o.search == null ? '?mode=hwext&t=tokA&s=h0123456789abcdef0123' : o.search }, innerWidth: o.W, innerHeight: o.H, visualViewport: vv,
     screen: o.screen || { width: 1366, height: 1024 }, screenY: 0,
     navigator: { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15', maxTouchPoints: o.mac ? 0 : 5, sendBeacon: (u, b) => beacons.push([u, JSON.parse(b)]) },
-    ONF: { frame: { WORKER: 'https://w.example' } },
+    ONF: { frame: { WORKER: 'https://w.example', dev: () => (o.mac ? 'mac' : 'ipad'), beacon: (row) => beacons.push(['https://w.example/clog', [Object.assign({}, row, { d: o.mac ? 'mac' : 'ipad' })]]) } },
     getComputedStyle: () => ({ paddingTop: safe[0] + 'px', paddingRight: safe[1] + 'px', paddingBottom: safe[2] + 'px', paddingLeft: safe[3] + 'px' }),
     addEventListener: (k, f) => { L[k] = f; },
     document: { body: { appendChild() {} }, createElement: () => ({ style: {} }), addEventListener() {}, fullscreenElement: o.fs ? {} : null,
       documentElement: { style: { setProperty: (k, v) => { props[k] = v; } }, classList: { add: (c) => cls.push(c) } } } };
-  sb.window = sb; vm.createContext(sb); vm.runInContext(m[0], sb);
+  sb.window = sb; sb.top = o.framed ? {} : sb; vm.createContext(sb); vm.runInContext(m[0], sb);
   return { props, beacons, L, VL, timers, cls, sb };
 }
 console.log('[🖥️ 확장 창 보이는 칸 맞춤]');
-t('조각이 있다', () => assert.ok(m, '⛔ teacher/index.html 에 hwext 보이는 칸 맞춤이 없다'));
+t('조각이 있다(공용 onf-frame.js) · 선생님 껍데기엔 따로 없다', () => { assert.ok(m, '⛔ onf-frame.js 에 확장 창 보이는 칸 맞춤이 없다'); assert.ok(!/html\.onf-hwx|function tvBand/.test(TH), '⛔ 선생님 껍데기에 옛 사본이 남았다'); });
 t('보이는 칸 = 화면 전체면 종전과 같다(0·0·W·H) · 켬 표시', () => {
   const r = run({ W: 1920, H: 1080 });
   assert.deepStrictEqual([r.props['--hwx-l'], r.props['--hwx-t'], r.props['--hwx-w'], r.props['--hwx-h']], ['0px', '0px', '1920px', '1080px']);
@@ -75,12 +75,13 @@ t('📺 화면 크기를 알려 주면 그 차를 쓴다(screen.width = 창 폭)
   assert.strictEqual(run({ W: 1366, H: 1024, fs: true }).props['--hwx-h'], '1024px', '⛔ 아이패드 화면 자체(4:3)인데 띠를 뺐다');
   assert.strictEqual(run({ W: 3440, H: 1440, fs: true }).props['--hwx-h'], '1440px', '⛔ 21:9 화면을 16:9 로 셈해 큰 띠를 뺐다');
 });
-t('확장 창이 아니면 아무것도 안 한다', () => {
-  const r = run({ W: 1920, H: 1080, search: '?mode=hwbook' });
-  assert.deepStrictEqual([Object.keys(r.props).length, r.cls.length], [0, 0]);
+t('확장 창이 아니면 아무것도 안 한다 · 학생·선생님 교재 확장 창(ext=1)은 맞춘다 · 액자 안(맨 위 아님)은 안 함', () => {
+  for (const q of ['?mode=hwbook', '?t=x&next=1', '?mode=student&t=x', '?text=1']) { const r = run({ W: 1920, H: 1080, search: q }); assert.deepStrictEqual([Object.keys(r.props).length, r.cls.length], [0, 0], q); }
+  for (const q of ['?ext=1', '?s=h1&ext=1&t=x', '?mode=hwext']) assert.deepStrictEqual(run({ W: 1920, H: 1080, search: q, vv: { height: 1010, offsetTop: 30 } }).props['--hwx-h'], '1010px', '⛔ 확장 창인데 안 맞췄다: ' + q);
+  assert.deepStrictEqual(run({ W: 1920, H: 1080, search: '?ext=1', framed: true }).cls, [], '⛔ 액자 안 판에서 돌았다');
 });
 t('CSS — 켜졌을 때 액자·교재 칸이 그 자리·크기(inline inset:0 을 이김)', () => {
-  assert.ok(/html\.onf-hwx #app, html\.onf-hwx \.onf-extbk \{ position:fixed !important; left:var\(--hwx-l, 0px\) !important; top:var\(--hwx-t, 0px\) !important; width:var\(--hwx-w, 100%\) !important; height:var\(--hwx-h, 100%\) !important; right:auto !important; bottom:auto !important; \}/.test(H));
+  assert.ok(/html\.onf-hwx #app, html\.onf-hwx \.onf-extbk \{ position:fixed !important; left:var\(--hwx-l, 0px\) !important; top:var\(--hwx-t, 0px\) !important; width:var\(--hwx-w, 100%\) !important; height:var\(--hwx-h, 100%\) !important; right:auto !important; bottom:auto !important; \}/.test(CSS));
 });
 console.log(`${pass}개 통과, ${fail}개 실패`);
 if (fail) process.exit(1);

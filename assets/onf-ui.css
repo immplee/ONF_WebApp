@@ -99,3 +99,5 @@ html.onf-vcut body { contain: layout; }
    「창 모드」(.full)·메뉴 옆(.beside)·둥근 판은 안 먹는다 — ⚠️ 이 규칙들이 위 .beside·.full 뒤에 있어야 이긴다(같은 무게). */
 .onf-ph .onf-bookpanel { top: 0; right: 0; bottom: 0; left: 0; width: auto; padding: 0; border: 0; border-radius: 0; box-shadow: none; }
 .onf-ph .onf-bookpanel iframe { border-radius: 0; box-shadow: none; }
+/* 🖥️ 화면 확장 창 = 보이는 칸에 딱(onf-frame.js hwxFit · 2026-11-04 · 2026-12-05 두 껍데기 한 벌) — 액자·교재 칸 둘 다 · inline inset:0 을 이기게 !important */
+html.onf-hwx #app, html.onf-hwx .onf-extbk { position:fixed !important; left:var(--hwx-l, 0px) !important; top:var(--hwx-t, 0px) !important; width:var(--hwx-w, 100%) !important; height:var(--hwx-h, 100%) !important; right:auto !important; bottom:auto !important; }

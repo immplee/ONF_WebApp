@@ -234,7 +234,7 @@
       box.className = 'onf-stuck';
       h.textContent = '화면이 안 열렸어요'; p.textContent = CL_SAY;
       b.type = 'button'; b.textContent = close ? '닫기' : '다시 열기';
-      b.onclick = close || function () { try { global.sessionStorage.setItem('onfRlAt', String(Date.now())); } catch (eR) {} location.reload(); };   // 🔭 사람이 누른 「다시 열기」 — 선생님 껍데기 rlLost(RL_KEY)가 브라우저 몫으로 안 세게
+      b.onclick = close || function () { rlMark(); location.reload(); };   // 🔭 사람이 누른 「다시 열기」 — 선생님 껍데기 rlLost(RL_KEY)가 브라우저 몫으로 안 세게
       box.appendChild(h); box.appendChild(p); box.appendChild(b);
       wait.textContent = '';                                         // 「불러오는 중」 고리·글을 걷는다(못 연 것을 여는 중처럼 보이지 않게)
       wait.appendChild(box);
@@ -317,7 +317,7 @@
     var v = global.navigator, u = (v && v.userAgent) || '';
     return /iPad/.test(u) || (/Macintosh/.test(u) && v.maxTouchPoints > 1) ? 'ipad' : /iPhone|iPod/.test(u) ? 'ios' : /Macintosh/.test(u) ? 'mac' : /Windows/.test(u) ? 'win' : /Android/.test(u) ? 'and' : 'other';
   }
-  function whoBeacon(row) {   // row 에 b·f·d 를 붙여 /clog 한 줄
+  function whoBeacon(row, now) {   // row 에 b·f·d 를 붙여 /clog 한 줄 · now = 누구 지문을 안 기다린다(곧 다시 읽힐 자리 — 기다리다 줄을 잃지 않게)
     var send = function () {
       try {
         var v = global.navigator;
@@ -325,7 +325,24 @@
         if (v && typeof v.sendBeacon === 'function') v.sendBeacon(wBase() + '/clog', JSON.stringify([row]));
       } catch (e) {}
     };
-    if (who.p) who.p.then(send, send); else send();
+    if (who.p && !now) who.p.then(send, send); else send();
+  }
+  /* 🔁 스스로 다시 연 자리 한 줄 + 🔭 기록 없이 다시 읽힘(2026-12-05 두 껍데기 한 벌 — 종전 선생님 껍데기 reopenLog·rlMark·rlLost 만 · 학생 홈 튕김 조사 재료).
+     reopen(why) = 다시 읽기·옮기기 직전에 부른다: 표시(onfRlAt · 이 탭) + clog {k:'err', c:'reopen:<why>'} · 값(토큰·주소·이름) 없음.
+     rlLost(판 기억 열쇠) = 껍데기가 뜰 때 한 번: 판을 연 채(그 열쇠 남음) 표시 없이 다시 떴다 = 브라우저가 다시 읽었다(메모리 부족으로 죽였다 살림 · 사람 ⟳)
+       → reopen:lost-<n 새로 열기|r 다시 읽기|b 뒤로·앞으로>-<a 홈 화면 앱|t 브라우저 탭>. ⚠️ 홈 화면 앱엔 ⟳ 단추가 없다 — lost-r-a = 브라우저 몫. */
+  var RL_KEY = 'onfRlAt';
+  function rlMark() { try { global.sessionStorage.setItem(RL_KEY, String(Date.now())); } catch (e) {} }
+  function reopen(why) { rlMark(); if (/^[a-z0-9-]{1,30}$/.test(String(why))) whoBeacon({ k: 'err', c: 'reopen:' + why }, true); }
+  function rlLost(rsKey) {
+    try {
+      var ss = global.sessionStorage, at = Number(ss.getItem(RL_KEY)) || 0, had = !!ss.getItem(rsKey), n = '', app;
+      ss.removeItem(RL_KEY);
+      if (!had || Date.now() - at < 15000) return;   // 판 없이 홈만 · 우리가 방금 부른 다시 읽기
+      try { n = global.performance.getEntriesByType('navigation')[0].type; } catch (e) {}
+      app = !!(global.navigator.standalone || (global.matchMedia && global.matchMedia('(display-mode: standalone)').matches));
+      whoBeacon({ k: 'err', c: 'reopen:lost-' + (n === 'reload' ? 'r' : n === 'back_forward' ? 'b' : 'n') + '-' + (app ? 'a' : 't') }, true);
+    } catch (e) {}
   }
   /* 📐 보이는 키 맞춤(2026-11-16 Peter 「홈을 열면 아래가 잘려 있다 · 한참 뒤에야 한 화면에」 — 아이패드 12.9 크롬 실측 clog vp1/vp2):
        처음        innerHeight 1024 · 문서 키(documentElement.clientHeight) 1024 · visualViewport 1024
@@ -461,7 +478,7 @@
     }
     function back() {
       if (asking) return; asking = true;
-      safe(function (ok) { asking = false; if (!ok || onBack() === false) return; whoBeacon({ k: 'err', c: 'reopen:ver' }); });   // onBack 이 false = 안 읽었다(선생님 구글 길) — 헛 기록 없음 · 기록은 다시 읽기를 부른 뒤(같은 틱 · sendBeacon 은 떠나는 문서에서도 간다)
+      safe(function (ok) { asking = false; if (!ok) return; rlMark(); if (onBack() === false) { try { global.sessionStorage.removeItem(RL_KEY); } catch (e) {} return; } whoBeacon({ k: 'err', c: 'reopen:ver' }, true); });   // onBack 이 false = 안 읽었다(선생님 구글 길) — 헛 기록 없음 · 기록은 다시 읽기를 부른 뒤(같은 틱 · sendBeacon 은 떠나는 문서에서도 간다)
     }
     function look(away) {
       if (isNew) { if (away) back(); return; }
@@ -886,7 +903,7 @@
       if (ev.data.onf === 'homeTab') { if (/^[a-z]{1,8}$/.test(String(ev.data.v))) { try { global.sessionStorage.setItem(TAB_KEY, ev.data.v); } catch (eS) {} } return; }   // 🔄 홈이 고른 탭 — 이 탭에 적는다
       if (ev.data.onf === 'openBook' && opts.bookSrc && typeof ev.data.href === 'string') { bookHome = ev.source; bookHomeOrigin = ev.origin; bookOpen(ev.data.href, ev.data.left, ev.data.m, ev.data.r, true, ev.data.cf, ev.data.out === 1); var hp = bookShown(); if (hp) { hp.back = null; hp.home = true; } return; }   // 홈에서 연 판은 앞 판 기억 없음(종전 · 4.4) · 📖 판이 있으면 갈아 끼움 · home = 판 자격(아래 bookBoard)
       /* 홈이 탭을 바꿨다 → 옆 판을 닫는다(2026-10-12 Peter 「창이 켜진 채 탭을 바꾸면 자동으로 꺼져야」) — bookClose 는 판 액자만 말한다(따로 둔 이름) */
-      if (ev.data.onf === 'reload') { rsSaveNow(); global.location.reload(); return; }   // 🔄 홈의 당겨서 새로고침(Ownify ONF_Shell_Js) — 열린 판은 이 탭에 적힌 채(rsSave) 다시 읽고 되살린다
+      if (ev.data.onf === 'reload') { rsSaveNow(); reopen('pull'); global.location.reload(); return; }   // 🔄 홈의 당겨서 새로고침(Ownify ONF_Shell_Js) — 열린 판은 이 탭에 적힌 채(rsSave) 다시 읽고 되살린다
       if (ev.data.onf === 'bookDismiss') { bookClose(true); return; }   // 메뉴를 눌렀다 = 전부 닫고 홈(앞 판을 보이지 않는다) · 보이는 판만 숨긴다(없으면 아무 일 없음)
       /* 📖 홈이 「첫 교재를 미리 받아 줘」(2026-10-12 · 설계서 §1-5 · 10-13 숨긴 판) — 주소는 판과 같은 거르개(bookSrc — 교재만 · 아는 값만 · embed=1).
          · panel:1(홈이 판을 쓸 넓은 화면이라고 했다) → **숨긴 판**으로 미리 띄운다(아래 bookPre · 교재는 park=1 로 「대기」 — 접속 신호 0).
@@ -1395,6 +1412,7 @@
        ② 홈 ↔ 주소로 연 교재(짧은 주소 · ?fileId= · mode=…)를 같은 탭에서 오가면 한 열쇠를 나눠 써 서로의 판을 열었다 → 홈 아닌 창(opts.home === false)은 열쇠 끝에 그 주소 지문. */
     function rsFp(x) { for (var i = 0, h = 5381; i < x.length; i++) h = ((h * 33) ^ x.charCodeAt(i)) >>> 0; return 'k' + h.toString(36); }
     var RS_KEY = 'onfOpenBook' + (opts.home === false ? '.w.' + rsFp(String((global.location && global.location.pathname + global.location.search) || '')) : ''), RS_MS = 12 * 3600 * 1000, RS_E = rsFp(String(opts.tok || ''));
+    rlLost(RS_KEY);   // 🔭 위 rlLost — 판을 연 채 표시 없이 다시 떴나(선생님 껍데기와 한 벌)
     /* 홈 탭도 같다(Peter 2026-10-24 「탭을 고르고 새로고침하면 무조건 홈」) — 홈이 탭을 바꿀 때 homeTab 으로 알리면 이 탭에 적고, 다시 읽히면 홈의 첫 노크(bookHello)에 돌려준다.
        ⛔ 돌려줄 값은 **읽힐 때 한 번** 잡아 둔다(TAB0) — 홈이 뜨자마자 처음 그린 탭(오늘)을 먼저 알리면 적힌 값이 그걸로 덮인다. */
     var TAB_KEY = 'onfHomeTab', TAB0 = (function () { try { return global.sessionStorage.getItem(TAB_KEY) || ''; } catch (e) { return ''; } })();
@@ -1654,7 +1672,7 @@
       /* 📱 판 안쪽 기록 다리(폰 · 위 bookHist — 숨긴 판의 노크도 받는다: 미리 띄운 판은 숨긴 채 뜬다) · 키보드 노크 = 이 판의 키보드 높이 받는 창(kbAt) */
       if (d.onf === 'hist') { bookHist(p, ev); return; }
       if (d.onf === 'frameHello') { p.kb = ev.source; lastH = -1; lastTop = -1; sync(); return; }
-      if (d.onf === 'reload') { rsSaveNow(); global.location.reload(); return; }   // 🔄 교재의 당겨서 새로고침 — 숨긴 판도(당기는 사이 판이 숨어도 뗌은 그 판으로 간다 · ⚠️ 쌍둥이: teacher) · 기억은 보이는 판으로
+      if (d.onf === 'reload') { rsSaveNow(); reopen('pullbook'); global.location.reload(); return; }   // 🔄 교재의 당겨서 새로고침 — 숨긴 판도(당기는 사이 판이 숨어도 뗌은 그 판으로 간다 · ⚠️ 쌍둥이: teacher) · 기억은 보이는 판으로
       if (p.parked) return;                                 // ⛔ 숨긴 판은 닫기·전체·갈아 끼우기를 못 부른다
       if (d.onf === 'printTitle') { printTitle(d.t); return; }   // 📄 판 안 교재의 PDF 저장 이름(위 printTitle) — 보이는 판만
       if (d.onf === 'bookState') { if (histSmall(d.st)) { try { p.st = JSON.parse(JSON.stringify(d.st)); } catch (e) { return; } rsSave(p); } return; }   // 🔄 보이는 판의 지금 상태(위 rsSave)
@@ -2134,7 +2152,7 @@
         if (o.k === 'go' && extOk(o.url)) {
           if (monKey(o.url) === myKey) { if (!covGo) uncover(); beat(); return; }   // 같은 화면 — 갈아타는 중 덮개는 그 판이 그렸다고 할 때까지 둔다
           uncover();
-          var to = String(o.url), move = function () { try { global.location.replace(to); } catch (x) {} };
+          var to = String(o.url), move = function () { rlMark(); try { global.location.replace(to); } catch (x) {} };
           MH.fresh = false;
           if (mhGo(to, function () { if (myKey === monKey(to)) { uncover(); move(); } })) {
             myKey = monKey(to); if (MH.fresh) goCover(); beat();   // 새로 읽는 판만 — 이미 그려 둔 판으로 돌아오면(같은 주소) 덮을 까닭이 없다
@@ -2180,6 +2198,8 @@
     outOpen: outOpen,   // 🌤 교재 판을 정적 판으로 여는 한 함수(학생·선생님 bookMake · 선생님 「교재 옆에」 · 2026-10-31 넓히기)
     fallBack: fallBack, fallBlocked: fallBlocked, fallOk: fallOk, helloWait: helloWait, helloWhy: helloWhy,   // 🔁 물러남 기억 한 곳(위 FALL_KEY) — 선생님 껍데기 정적 홈·정적 교재도 이 셋만
     get WORKER() { return wBase(); },   // 🏫 Worker 바탕 주소(밖으로 4-④-2c 2026-10-30 · 선생님 껍데기 /t/login·/clog) — 위 wBase() 한 곳에서(서울 길 · 물러나면 workers.dev)
+    beacon: whoBeacon, dev: devOf,   // 📮 clog 한 줄·기기 꼴 한 벌(2026-12-05 — 선생님 껍데기 tbook·bkover·hwvp 도)
+    reopen: reopen, rlMark: rlMark, rlLost: rlLost,   // 🔁🔭 위 — 선생님 껍데기 reopenLog 도 이 하나
     still: still,   // 🧱 껍데기는 안 움직인다(2026-12-05 · 학생 mount · 선생님 껍데기 mount)
     verWatch: verWatch,   // 🔄 새 코드 알아채기(2026-11-14 · 선생님 껍데기 mount 도 같은 함수)
     printTitle: printTitle,   // 📄 선생님 껍데기(teacher/index.html) 판도 같은 함수
@@ -2187,3 +2207,49 @@
     _fromOurFrame: _fromOurFrame,
     isAppOrigin: isAppOrigin };   // 🌤 onf-load.js 도 같은 자물쇠
 })(window);
+
+/* 🖥️ 확장 창 = 보이는 칸에 딱(hwxFit · 2026-12-05 teacher/index.html 에서 옮김 — 선생님·학생 확장 창 한 벌 · Peter 2026-11-04 TV 사진 「좌우상하 여백이 일정하지 않고 아래 여백이 없어 — 정가운데로」).
+   재현기는 16:9·4:3·세로 모두 위아래 12px 로 가운데 — 어긋남은 실기기(아이패드 크롬 창을 모니터로 옮겨 전체 화면)에서만 난다.
+   추정: 껍데기 높이(100% = innerHeight)가 실제로 보이는 칸(visualViewport · 안전 영역)보다 커서 안쪽 「가운데」가 화면 밖까지 셌다.
+   → 액자(#app)·교재 칸(.onf-extbk)을 보이는 칸(visualViewport 자리·크기 − 안전 영역)에 둔다 · 크기·전체 화면이 바뀔 때마다 ·
+   숫자가 바뀌면 한 줄 기록(clog perf 'hwvp:W,H,vw,vh,vt,안전 위,아래,왼,오,전체 화면' · 한 창 8줄까지) — 추정이 틀렸으면 이 숫자로 다시 본다.
+   ⛔ 확대(pinch · scale≠1)는 안 따른다 — 그건 보이는 칸이 아니라 돋보기다. */
+if (window.top === window && /[?&](?:mode=hwext|ext=1)(?:&|$)/.test(location.search)) (function () { try {   // 선생님 과제 판 확장 창(mode=hwext) · 학생·선생님 교재·카드 확장 창(ext=1 · extOk)   // ⛔ 무엇이 던져도 껍데기는 그대로(맞춤만 빠진다 = 종전 100%)
+  var de = document.documentElement, pr = null, last = '', n = 0, tm = 0;
+  function px(v) { return Math.round(parseFloat(v) || 0); }
+  function fit() { try {
+    if (!pr && document.body) { pr = document.createElement('div'); pr.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'; document.body.appendChild(pr); }
+    var cs = pr ? getComputedStyle(pr) : null, st = cs ? px(cs.paddingTop) : 0, sr = cs ? px(cs.paddingRight) : 0, sb = cs ? px(cs.paddingBottom) : 0, sl = cs ? px(cs.paddingLeft) : 0;
+    var W = window.innerWidth || 0, H = window.innerHeight || 0, vv = window.visualViewport, z1 = !vv || Math.abs((vv.scale || 1) - 1) < 0.01;
+    var vw = vv && z1 ? Math.min(W, Math.round(vv.width)) : W, vh = vv && z1 ? Math.min(H, Math.round(vv.height)) : H, vt = vv && z1 ? Math.max(0, Math.round(vv.offsetTop)) : 0, vl = vv && z1 ? Math.max(0, Math.round(vv.offsetLeft)) : 0;
+    /* ⛔ 보이는 칸이 창보다 15% 넘게 작으면 안 믿는다(Peter 2026-11-25 「확장 화면이 반으로 잘려 위쪽에만 작게 뜨고 아래에 불러오는 중」) — 모니터에 옮긴 아이패드 창이
+       보이는 칸 높이를 394·669·892(창 1560)로 잘못 알렸다(clog hwvp 11-18·11-25) · 액자가 그 높이로 줄어 위에만 그려지고 아래로 껍데기 「불러오는 중」이 비쳤다.
+       실기기 기록 61줄 중 맞는 차이는 0 — 확장 창엔 키보드도 없다. ponytail: 85% 문턱 — 맞는 큰 차이가 생기면 그때 다시. */
+    var ok = vw >= W * 0.85 && vh >= H * 0.85, fw = ok ? vw : W, fh = ok ? vh : H, ft = ok ? vt : 0, fl = ok ? vl : 0;   // 기록(hwvp)엔 받은 값 그대로
+    de.style.setProperty('--hwx-l', (fl + sl) + 'px'); de.style.setProperty('--hwx-t', (ft + st) + 'px');
+    var fs = document.fullscreenElement || document.webkitFullscreenElement ? 1 : 0, band = tvBand(W, H, fs);
+    de.style.setProperty('--hwx-w', Math.max(0, fw - sl - sr) + 'px'); de.style.setProperty('--hwx-h', Math.max(0, fh - st - sb - band) + 'px');
+    var sc = window.screen || {}, k = [W, H, vw, vh, vt, st, sb, sl, sr, fs, sc.width || 0, sc.height || 0, window.screenY || 0, band].join(',');
+    if (k !== last && n < 8) { last = k; clearTimeout(tm); tm = setTimeout(function () { n++; hwvpLog(k); }, 800); }
+    de.classList.add('onf-hwx');   // 값을 다 단 뒤에 켠다(반쯤 단 값으로 액자가 0 이 되지 않게)
+  } catch (e) {} }
+  /* 📺 TV 위 띠(Peter 2026-11-04 두 번째 TV 사진 「아래 여백은 생겼는데 위가 아직 한참 넓어」) — 기록 hwvp:3008,1560,…,전체 화면 1:
+     아이패드 창을 모니터로 옮겨 전체 화면이어도 창 위쪽 ~130px 는 아이패드 상태 줄 자리라 창이 TV 보다 낮다(3008÷1560 = 1.93 > 16:9).
+     창 안 가운데 = TV 로 보면 그 띠만큼 아래로 쏠림 → 그 띠만큼 아래를 비워 TV 전체 기준 가운데로.
+     띠 = 화면 크기를 알려 주면(screen.width 가 창 폭과 같고 더 높으면) 그 차 · 모르면 16:9 화면으로 셈 · 아이패드·전체 화면만 · 창 높이의 15% 넘으면(21:9 등) 안 함 */
+  function tvBand(W, H, fs) {
+    if (!fs || devKind() !== 'ipad' || !(W > 0 && H > 0)) return 0;
+    var sc = window.screen || {}, sw = sc.width || 0, sh = sc.height || 0, b = Math.abs(sw - W) <= 2 && sh > H ? sh - H : W / H > 16 / 9 + 0.02 ? Math.round(W * 9 / 16 - H) : 0;
+    return b > 0 && b <= H * 0.15 ? Math.round(b) : 0;
+  }
+  function hwvpLog(k) {
+    try { ONF.frame.beacon({ k: 'perf', c: 'hwvp:' + k }); } catch (e) {}   // 공용 한 줄(기기 d·누구 b 를 붙인다)
+  }
+  function devKind() { return ONF.frame.dev(); }
+  window.addEventListener('resize', fit);
+  if (window.visualViewport) { window.visualViewport.addEventListener('resize', fit); window.visualViewport.addEventListener('scroll', fit); }
+  document.addEventListener('fullscreenchange', function () { fit(); setTimeout(fit, 300); });
+  document.addEventListener('webkitfullscreenchange', function () { fit(); setTimeout(fit, 300); });
+  if (document.body) fit(); else document.addEventListener('DOMContentLoaded', fit);
+  window.onfHwxFit = fit;   // 검사용
+} catch (e0) {} })();
