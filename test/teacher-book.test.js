@@ -754,7 +754,7 @@ t('H1 ☁️ 사본 힌트(2026-10-21) — 홈 openBook 의 cf 는 꼴이 맞을
   ins.s.send({ onf: 'openBook', href: E3, cf: CF }, ins.bi);
   assert.ok(swapMsg(ins.bi).every((x) => !('cf' in x)), '⛔ 판 안 openBook 의 힌트를 실었다');
   //   변이 — 꼴 검사 빼고 그대로 싣기
-  const m = boardRun({ mut: (x) => x.replace('if (c) msg.cf = c;', 'if (cf) msg.cf = cf;') });
+  const m = boardRun({ mut: (x) => x.replace('if (c) { msg.cf = c;', 'if (cf) { msg.cf = cf;') });
   m.s.send({ onf: 'openBook', href: E2, left: 270, cf: CF }, m.s.home);
   assert.ok(swapMsg(m.bi)[0].cf && swapMsg(m.bi)[0].cf.extra === 'x', '⛔ 변이(꼴 검사 뺌)가 안 먹었다');
 });
