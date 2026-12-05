@@ -1948,5 +1948,15 @@ t('📐 caps.sab — 맨 위 창의 홈 막대 몫을 싣는다 · 0 이면 칸 
   const a = caps('34px'); assert.strictEqual(a.c.sab, 34, '⛔ 홈 막대 몫이 caps 에 없다'); assert.strictEqual(a.left, 0, '⛔ 잰 칸이 body 에 남았다');
   assert.ok(!('sab' in caps('0px').c), '⛔ 0 인데 sab 칸 — 종전 글자가 바뀌었다');
 });
+t('🖥️ 뜨는 중인 판(노크 전)을 닫고 홈으로 — 판을 지운 뒤에도 맨 위(홈)를 확장 창에 알린다(Peter 2026-12-05 「홈으로 나가는 모든 길」)', () => {
+  const s = run(), tops = [];
+  s.g.onfMonTop = (w) => tops.push(w); s.g.frame.focus = () => {};   // 진짜 액자엔 focus 가 있다
+  s.send({ onf: 'openBook', href: TURL, left: 184 }, s.home);
+  assert.strictEqual(s.panels().length, 1);
+  s.send({ onf: 'bookDismiss' }, s.home);
+  assert.strictEqual(s.panels().length, 0, '판을 지웠다(대기를 모르는 판)');
+  s.timers.filter((x) => x.on && x.ms === 0).forEach((x) => { x.on = false; x.f(); });
+  assert.ok(tops.includes(null), '⛔ 뜨는 중인 판을 닫았는데 홈이 맨 위라고 안 알렸다(확장 창이 옛 화면에 남는다)');
+});
 console.log(`\n${pass}개 통과, ${fail}개 실패`);
 process.exit(fail ? 1 : 0);
